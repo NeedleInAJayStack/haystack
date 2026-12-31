@@ -3,9 +3,9 @@ package client
 import (
 	"encoding/base64"
 	"errors"
-	"fmt"
 	stdio "io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -481,17 +481,17 @@ func (client *Client) post(op string, reqGrid haystack.Grid) (haystack.Grid, err
 
 // post executes the given operation. The request grid is posted to the client URI and the response is parsed as a grid.
 func (client *Client) get(op string, params map[string]haystack.Val) (haystack.Grid, error) {
-	url := client.uri + op
-	paramList := []string{}
+	requestURL, err := url.Parse(client.uri + op)
+	if err != nil {
+		return haystack.EmptyGrid(), err
+	}
+	query := requestURL.Query()
 	for name, val := range params {
-		paramList = append(paramList, fmt.Sprintf("%v=%v", name, val.ToZinc()))
+		query.Set(name, val.ToZinc())
 	}
-	paramString := strings.Join(paramList, "&")
-	if len(paramList) > 0 {
-		url = url + "?" + paramString
-	}
+	requestURL.RawQuery = query.Encode()
 
-	req, err := http.NewRequest("GET", url, nil)
+	req, err := http.NewRequest("GET", requestURL.String(), nil)
 	if err != nil {
 		return haystack.EmptyGrid(), err
 	}

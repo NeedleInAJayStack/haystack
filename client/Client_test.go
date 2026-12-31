@@ -5,6 +5,7 @@ import (
 	"errors"
 	stdio "io"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -13,6 +14,37 @@ import (
 	"github.com/NeedleInAJayStack/haystack/io"
 	"github.com/stretchr/testify/assert"
 )
+
+func TestClient_GetEscapesQueryParameters(t *testing.T) {
+	mock := &clientHTTPQueryMock{}
+	client := &Client{
+		clientHTTP: mock,
+		uri:        "http://localhost:8080/api/demo/",
+	}
+
+	_, err := client.get("read", map[string]haystack.Val{
+		"filter": haystack.NewStr("site & building+area"),
+		"range":  haystack.NewStr("2026-01-01,2026-01/02"),
+	})
+
+	assert.NoError(t, err)
+	assert.Equal(t, "\"site & building+area\"", mock.query.Get("filter"))
+	assert.Equal(t, "\"2026-01-01,2026-01/02\"", mock.query.Get("range"))
+}
+
+type clientHTTPQueryMock struct {
+	query url.Values
+}
+
+func (mock *clientHTTPQueryMock) do(req *http.Request) (*http.Response, error) {
+	mock.query = req.URL.Query()
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Status:     "200 OK",
+		Header:     make(http.Header),
+		Body:       stdio.NopCloser(strings.NewReader("ver:\"3.0\"\nempty\n")),
+	}, nil
+}
 
 func TestClientAuth_NoAuth(t *testing.T) {
 	client := &Client{

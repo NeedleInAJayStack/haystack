@@ -3,9 +3,9 @@ package client
 import (
 	"encoding/base64"
 	"errors"
-	"fmt"
-	"io/ioutil"
+	stdio "io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -443,7 +443,10 @@ func (client *Client) post(op string, reqGrid haystack.Grid) (haystack.Grid, err
 	reqBody := reqGrid.ToZinc()
 
 	reqReader := strings.NewReader(reqBody)
-	req, _ := http.NewRequest("POST", client.uri+op, reqReader)
+	req, err := http.NewRequest("POST", client.uri+op, reqReader)
+	if err != nil {
+		return haystack.EmptyGrid(), err
+	}
 	setStandardHeaders(req, client.auth)
 	req.Header.Add("Connection", "Close")
 	resp, err := client.clientHTTP.do(req)
@@ -451,10 +454,11 @@ func (client *Client) post(op string, reqGrid haystack.Grid) (haystack.Grid, err
 		return haystack.EmptyGrid(), err
 	}
 	if resp.StatusCode != http.StatusOK {
+		resp.Body.Close()
 		return haystack.EmptyGrid(), NewHTTPError(resp.StatusCode, resp.Status)
 	}
-	defer resp.Body.Close()
-	respBody, err := ioutil.ReadAll(resp.Body)
+	respBody, err := stdio.ReadAll(resp.Body)
+	resp.Body.Close()
 	if err != nil {
 		return haystack.EmptyGrid(), err
 	}
@@ -478,17 +482,20 @@ func (client *Client) post(op string, reqGrid haystack.Grid) (haystack.Grid, err
 
 // post executes the given operation. The request grid is posted to the client URI and the response is parsed as a grid.
 func (client *Client) get(op string, params map[string]haystack.Val) (haystack.Grid, error) {
-	url := client.uri + op
-	paramList := []string{}
+	requestURL, err := url.Parse(client.uri + op)
+	if err != nil {
+		return haystack.EmptyGrid(), err
+	}
+	query := requestURL.Query()
 	for name, val := range params {
-		paramList = append(paramList, fmt.Sprintf("%v=%v", name, val.ToZinc()))
+		query.Set(name, val.ToZinc())
 	}
-	paramString := strings.Join(paramList, "&")
-	if len(paramList) > 0 {
-		url = url + "?" + paramString
-	}
+	requestURL.RawQuery = query.Encode()
 
-	req, _ := http.NewRequest("GET", url, strings.NewReader(""))
+	req, err := http.NewRequest("GET", requestURL.String(), nil)
+	if err != nil {
+		return haystack.EmptyGrid(), err
+	}
 	setStandardHeaders(req, client.auth)
 	req.Header.Add("Connection", "Close")
 	resp, err := client.clientHTTP.do(req)
@@ -496,10 +503,11 @@ func (client *Client) get(op string, params map[string]haystack.Val) (haystack.G
 		return haystack.EmptyGrid(), err
 	}
 	if resp.StatusCode != http.StatusOK {
+		resp.Body.Close()
 		return haystack.EmptyGrid(), NewHTTPError(resp.StatusCode, resp.Status)
 	}
-	defer resp.Body.Close()
-	respBody, err := ioutil.ReadAll(resp.Body)
+	respBody, err := stdio.ReadAll(resp.Body)
+	resp.Body.Close()
 	if err != nil {
 		return haystack.EmptyGrid(), err
 	}
@@ -523,7 +531,10 @@ func (client *Client) get(op string, params map[string]haystack.Val) (haystack.G
 
 // getAuthHeader returns the `Authorization` header to use
 func (client *Client) getAuthHeader() (string, error) {
-	req, _ := http.NewRequest("GET", client.authUri(), nil)
+	req, err := http.NewRequest("GET", client.authUri(), nil)
+	if err != nil {
+		return "", err
+	}
 	reqAuth := authMsg{
 		scheme: "hello",
 		attrs: map[string]string{
@@ -536,12 +547,12 @@ func (client *Client) getAuthHeader() (string, error) {
 	if respErr != nil {
 		return "", respErr
 	}
+	respWwwAuthenticate := resp.Header.Get("WWW-Authenticate")
+	resp.Body.Close()
 	// If we get 200, authentication is not required
 	if resp.StatusCode == 200 {
 		return "", nil
 	}
-	respWwwAuthenticate := resp.Header.Get("WWW-Authenticate")
-	resp.Body.Close()
 	if resp.StatusCode != 401 {
 		return "", NewHTTPError(resp.StatusCode, "`about` endpoint with HELLO scheme returned a non 401 status: "+resp.Status)
 	}

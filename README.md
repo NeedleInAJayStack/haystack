@@ -8,7 +8,7 @@ This package is a Go implementation of the Haystack API as defined in the [Proje
 - Hayson encoding
 
 ## How To Use
-This package can be used by importing `gitlab.com/NeedleInAJayStack/haystack` (as is the norm in Go). Here is an example that uses the client:
+This package can be used by importing `github.com/NeedleInAJayStack/haystack` (as is the norm in Go). Here is an example that uses the client:
 
 ```go
 package main
@@ -21,7 +21,7 @@ import (
 )
 
 func main() {
-	client := haystack.NewClient(
+	client := client.NewClient(
 		// INSERT YOUR URL AND CREDENTIALS
 		"http://server/haystack",
 		"username",

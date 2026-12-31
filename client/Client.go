@@ -443,7 +443,10 @@ func (client *Client) post(op string, reqGrid haystack.Grid) (haystack.Grid, err
 	reqBody := reqGrid.ToZinc()
 
 	reqReader := strings.NewReader(reqBody)
-	req, _ := http.NewRequest("POST", client.uri+op, reqReader)
+	req, err := http.NewRequest("POST", client.uri+op, reqReader)
+	if err != nil {
+		return haystack.EmptyGrid(), err
+	}
 	setStandardHeaders(req, client.auth)
 	req.Header.Add("Connection", "Close")
 	resp, err := client.clientHTTP.do(req)
@@ -488,7 +491,10 @@ func (client *Client) get(op string, params map[string]haystack.Val) (haystack.G
 		url = url + "?" + paramString
 	}
 
-	req, _ := http.NewRequest("GET", url, strings.NewReader(""))
+	req, err := http.NewRequest("GET", url, nil)
+	if err != nil {
+		return haystack.EmptyGrid(), err
+	}
 	setStandardHeaders(req, client.auth)
 	req.Header.Add("Connection", "Close")
 	resp, err := client.clientHTTP.do(req)
@@ -523,7 +529,10 @@ func (client *Client) get(op string, params map[string]haystack.Val) (haystack.G
 
 // getAuthHeader returns the `Authorization` header to use
 func (client *Client) getAuthHeader() (string, error) {
-	req, _ := http.NewRequest("GET", client.authUri(), nil)
+	req, err := http.NewRequest("GET", client.authUri(), nil)
+	if err != nil {
+		return "", err
+	}
 	reqAuth := authMsg{
 		scheme: "hello",
 		attrs: map[string]string{

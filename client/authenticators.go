@@ -40,7 +40,10 @@ func (authenticator scramAuthenticator) authorizationHeader() (string, error) {
 	for !scram.Step(in) {
 		out := scram.Out()
 
-		req, _ := http.NewRequest("GET", authenticator.uri, nil)
+		req, err := http.NewRequest("GET", authenticator.uri, nil)
+		if err != nil {
+			return "", err
+		}
 		reqAuth := authMsg{
 			scheme: "scram",
 			attrs: map[string]string{
@@ -49,7 +52,10 @@ func (authenticator scramAuthenticator) authorizationHeader() (string, error) {
 			},
 		}
 		setStandardHeaders(req, reqAuth.toString())
-		resp, _ := authenticator.clientHTTP.do(req)
+		resp, err := authenticator.clientHTTP.do(req)
+		if err != nil {
+			return "", err
+		}
 		defer resp.Body.Close()
 
 		if resp.StatusCode != http.StatusUnauthorized && resp.StatusCode != http.StatusOK { // We expect unauthorized until complete.
@@ -98,9 +104,15 @@ func (authenticator plaintextAuthenticator) authorizationHeader() (string, error
 			"password": encoding.EncodeToString([]byte(authenticator.password)),
 		},
 	}
-	req, _ := http.NewRequest("GET", authenticator.uri, nil)
+	req, err := http.NewRequest("GET", authenticator.uri, nil)
+	if err != nil {
+		return "", err
+	}
 	setStandardHeaders(req, reqAuth.toString())
-	resp, _ := authenticator.clientHTTP.do(req)
+	resp, err := authenticator.clientHTTP.do(req)
+	if err != nil {
+		return "", err
+	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
@@ -133,9 +145,15 @@ func (authenticator basicAuthenticator) authorizationHeader() (string, error) {
 	basicAuth := "Basic " + authValue
 
 	// Test the basic auth to ensure that it works
-	req, _ := http.NewRequest("GET", authenticator.uri, nil)
+	req, err := http.NewRequest("GET", authenticator.uri, nil)
+	if err != nil {
+		return "", err
+	}
 	setStandardHeaders(req, basicAuth)
-	resp, _ := authenticator.clientHTTP.do(req)
+	resp, err := authenticator.clientHTTP.do(req)
+	if err != nil {
+		return "", err
+	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {

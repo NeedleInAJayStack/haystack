@@ -56,11 +56,11 @@ func (authenticator scramAuthenticator) authorizationHeader() (string, error) {
 		if err != nil {
 			return "", err
 		}
-		defer resp.Body.Close()
-
 		if resp.StatusCode != http.StatusUnauthorized && resp.StatusCode != http.StatusOK { // We expect unauthorized until complete.
+			resp.Body.Close()
 			return "", NewHTTPError(resp.StatusCode, resp.Status)
 		}
+		resp.Body.Close()
 		respAuthString := resp.Header.Get("WWW-Authenticate")
 		if respAuthString == "" { // This header switches to Authentication-Info on success
 			respAuthString = resp.Header.Get("Authentication-Info")
@@ -113,12 +113,12 @@ func (authenticator plaintextAuthenticator) authorizationHeader() (string, error
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	respAuthString := resp.Header.Get("Authentication-Info")
+	resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
 		return "", NewHTTPError(resp.StatusCode, resp.Status)
 	}
-	respAuthString := resp.Header.Get("Authentication-Info")
 	respAuth := authMsgFromString(respAuthString)
 	authToken := respAuth.get("authToken")
 
@@ -154,7 +154,7 @@ func (authenticator basicAuthenticator) authorizationHeader() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
 		return "", NewAuthError("Basic auth failed with status: " + resp.Status)

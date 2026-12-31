@@ -454,10 +454,11 @@ func (client *Client) post(op string, reqGrid haystack.Grid) (haystack.Grid, err
 		return haystack.EmptyGrid(), err
 	}
 	if resp.StatusCode != http.StatusOK {
+		resp.Body.Close()
 		return haystack.EmptyGrid(), NewHTTPError(resp.StatusCode, resp.Status)
 	}
-	defer resp.Body.Close()
 	respBody, err := stdio.ReadAll(resp.Body)
+	resp.Body.Close()
 	if err != nil {
 		return haystack.EmptyGrid(), err
 	}
@@ -502,10 +503,11 @@ func (client *Client) get(op string, params map[string]haystack.Val) (haystack.G
 		return haystack.EmptyGrid(), err
 	}
 	if resp.StatusCode != http.StatusOK {
+		resp.Body.Close()
 		return haystack.EmptyGrid(), NewHTTPError(resp.StatusCode, resp.Status)
 	}
-	defer resp.Body.Close()
 	respBody, err := stdio.ReadAll(resp.Body)
+	resp.Body.Close()
 	if err != nil {
 		return haystack.EmptyGrid(), err
 	}
@@ -545,12 +547,12 @@ func (client *Client) getAuthHeader() (string, error) {
 	if respErr != nil {
 		return "", respErr
 	}
+	respWwwAuthenticate := resp.Header.Get("WWW-Authenticate")
+	resp.Body.Close()
 	// If we get 200, authentication is not required
 	if resp.StatusCode == 200 {
 		return "", nil
 	}
-	respWwwAuthenticate := resp.Header.Get("WWW-Authenticate")
-	resp.Body.Close()
 	if resp.StatusCode != 401 {
 		return "", NewHTTPError(resp.StatusCode, "`about` endpoint with HELLO scheme returned a non 401 status: "+resp.Status)
 	}

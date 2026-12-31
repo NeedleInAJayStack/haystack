@@ -3,13 +3,13 @@ package client
 import (
 	"crypto/sha256"
 	"errors"
-	"io/ioutil"
+	stdio "io"
 	"net/http"
 	"strings"
 	"testing"
 
-	"github.com/NeedleInAJayStack/haystack/auth"
 	"github.com/NeedleInAJayStack/haystack"
+	"github.com/NeedleInAJayStack/haystack/auth"
 	"github.com/NeedleInAJayStack/haystack/io"
 	"github.com/stretchr/testify/assert"
 )
@@ -213,7 +213,6 @@ func (clientHTTPScramAuth *clientHTTPScramAuth) do(req *http.Request) (*http.Res
 
 	return &response, nil
 }
-
 
 func TestClient_Open(t *testing.T) {
 	client := testPostClient()
@@ -428,7 +427,7 @@ func (clientHTTPMock *clientHTTPMock) do(req *http.Request) (*http.Response, err
 	case "POST":
 		urlSlice := strings.Split(req.URL.Path, "/")
 		op := urlSlice[len(urlSlice)-1]
-		reqBody, readErr := ioutil.ReadAll(req.Body)
+		reqBody, readErr := stdio.ReadAll(req.Body)
 		if readErr != nil {
 			return &response, readErr
 		}
@@ -438,7 +437,7 @@ func (clientHTTPMock *clientHTTPMock) do(req *http.Request) (*http.Response, err
 		return &response, err
 	}
 	response.StatusCode = 200
-	response.Body = ioutil.NopCloser(strings.NewReader(responseBody))
+	response.Body = stdio.NopCloser(strings.NewReader(responseBody))
 	return &response, nil
 }
 

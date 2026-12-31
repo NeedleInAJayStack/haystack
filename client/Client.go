@@ -4,7 +4,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"io/ioutil"
+	stdio "io"
 	"net/http"
 	"strings"
 	"time"
@@ -454,7 +454,7 @@ func (client *Client) post(op string, reqGrid haystack.Grid) (haystack.Grid, err
 		return haystack.EmptyGrid(), NewHTTPError(resp.StatusCode, resp.Status)
 	}
 	defer resp.Body.Close()
-	respBody, err := ioutil.ReadAll(resp.Body)
+	respBody, err := stdio.ReadAll(resp.Body)
 	if err != nil {
 		return haystack.EmptyGrid(), err
 	}
@@ -499,7 +499,7 @@ func (client *Client) get(op string, params map[string]haystack.Val) (haystack.G
 		return haystack.EmptyGrid(), NewHTTPError(resp.StatusCode, resp.Status)
 	}
 	defer resp.Body.Close()
-	respBody, err := ioutil.ReadAll(resp.Body)
+	respBody, err := stdio.ReadAll(resp.Body)
 	if err != nil {
 		return haystack.EmptyGrid(), err
 	}

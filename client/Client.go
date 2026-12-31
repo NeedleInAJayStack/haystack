@@ -96,9 +96,9 @@ func (client *Client) Close() error {
 func (client *Client) Defs() (haystack.Grid, error) {
 	switch client.method {
 	case Get:
-		return client.get("about", map[string]haystack.Val{})
+		return client.get("defs", map[string]haystack.Val{})
 	default:
-		return client.post("about", haystack.EmptyGrid())
+		return client.post("defs", haystack.EmptyGrid())
 	}
 }
 

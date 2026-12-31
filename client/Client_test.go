@@ -16,6 +16,20 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
+func TestNewClientFromHTTPInvalidURI(t *testing.T) {
+	client, err := NewClientFromHTTP("file://example.com", "user", "pass", nil)
+
+	assert.Nil(t, client)
+	assert.Error(t, err)
+}
+
+func TestNewClientFromHTTPValidURI(t *testing.T) {
+	client, err := NewClientFromHTTP("https://example.com/haystack", "user", "pass", nil)
+
+	assert.NoError(t, err)
+	assert.Equal(t, "https://example.com/haystack/", client.uri)
+}
+
 func TestClient_GetEscapesQueryParameters(t *testing.T) {
 	mock := &clientHTTPQueryMock{}
 	client := &Client{

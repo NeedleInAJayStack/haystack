@@ -23,12 +23,16 @@ import (
 
 func main() {
 	ctx := context.Background()
-	client := client.NewClient(
+	client, err := client.NewClient(
 		// INSERT YOUR URL AND CREDENTIALS
 		"http://server/haystack",
 		"username",
 		"password",
 	)
+	if err != nil {
+		fmt.Println(err)
+		return
+	}
 	openErr := client.Open(ctx)
 	if openErr != nil {
 		fmt.Println(openErr)

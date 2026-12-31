@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	stdio "io"
 	"net/http"
 	"net/url"
@@ -27,20 +28,22 @@ type Client struct {
 var encoding = base64.RawURLEncoding
 var userAgent = "Go-haystack-client"
 
-func NewClient(uri string, username string, password string) *Client {
+// NewClient creates a Client with a one-minute HTTP timeout.
+func NewClient(uri string, username string, password string) (*Client, error) {
 	timeout, _ := time.ParseDuration("1m")
 	return NewClientFromHTTP(uri, username, password, &http.Client{Timeout: timeout})
 }
 
-// NewClient creates a new Client object.
+// NewClientFromHTTP creates a new Client object.
 // If a nil `httpClient` is passed, the DefaultClient is used.
-func NewClientFromHTTP(uri string, username string, password string, httpClient *http.Client) *Client {
+func NewClientFromHTTP(uri string, username string, password string, httpClient *http.Client) (*Client, error) {
+	parsedURI, err := url.Parse(uri)
+	if err != nil || (parsedURI.Scheme != "http" && parsedURI.Scheme != "https") || parsedURI.Hostname() == "" {
+		return nil, fmt.Errorf("invalid Haystack server URI %q: expected an absolute http or https URL", uri)
+	}
+
 	if httpClient == nil {
 		httpClient = http.DefaultClient
-	}
-	// check URI
-	if !strings.HasPrefix(uri, "http://") && !strings.HasPrefix(uri, "https://") {
-		panic("URI isn't http or https: " + uri)
 	}
 	if !strings.HasSuffix(uri, "/") {
 		uri = uri + "/"
@@ -52,7 +55,7 @@ func NewClientFromHTTP(uri string, username string, password string, httpClient 
 		username:   username,
 		password:   password,
 		auth:       "",
-	}
+	}, nil
 }
 
 // Open simply opens and authenticates the connection.

@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"encoding/base64"
 	"errors"
 	stdio "io"
@@ -54,9 +55,9 @@ func NewClientFromHTTP(uri string, username string, password string, httpClient 
 	}
 }
 
-// Open simply opens and authenticates the connection
-func (client *Client) Open() error {
-	auth, err := client.getAuthHeader()
+// Open simply opens and authenticates the connection.
+func (client *Client) Open(ctx context.Context) error {
+	auth, err := client.getAuthHeader(ctx)
 	if err != nil {
 		return err
 	}
@@ -65,14 +66,14 @@ func (client *Client) Open() error {
 }
 
 // About calls the 'about' op.
-func (client *Client) About() (haystack.Dict, error) {
+func (client *Client) About(ctx context.Context) (haystack.Dict, error) {
 	var result haystack.Grid
 	var err error
 	switch client.method {
 	case Get:
-		result, err = client.get("about", map[string]haystack.Val{})
+		result, err = client.get(ctx, "about", map[string]haystack.Val{})
 	default:
-		result, err = client.post("about", haystack.EmptyGrid())
+		result, err = client.post(ctx, "about", haystack.EmptyGrid())
 	}
 	if err != nil {
 		return haystack.Dict{}, err
@@ -81,114 +82,118 @@ func (client *Client) About() (haystack.Dict, error) {
 }
 
 // Close closes and de-authenticates the client
-func (client *Client) Close() error {
+func (client *Client) Close(ctx context.Context) error {
 	var err error
 	switch client.method {
 	case Get:
 		return errors.New("'close' op does not support GET method")
 	default:
-		_, err = client.post("close", haystack.EmptyGrid())
+		_, err = client.post(ctx, "close", haystack.EmptyGrid())
 	}
 	return err
 }
 
 // Defs calls the 'defs' op.
-func (client *Client) Defs() (haystack.Grid, error) {
+func (client *Client) Defs(ctx context.Context) (haystack.Grid, error) {
 	switch client.method {
 	case Get:
-		return client.get("defs", map[string]haystack.Val{})
+		return client.get(ctx, "defs", map[string]haystack.Val{})
 	default:
-		return client.post("defs", haystack.EmptyGrid())
+		return client.post(ctx, "defs", haystack.EmptyGrid())
 	}
 }
 
 // DefsWithFilter calls the 'defs' op with a filter grid.
-func (client *Client) DefsWithFilter(filter string, limit int) (haystack.Grid, error) {
+func (client *Client) DefsWithFilter(ctx context.Context, filter string, limit int) (haystack.Grid, error) {
 	switch client.method {
 	case Get:
-		return client.get("defs", filterParams(filter, limit))
+		return client.get(ctx, "defs", filterParams(filter, limit))
 	default:
-		return client.post("defs", filterGrid(filter, limit))
+		return client.post(ctx, "defs", filterGrid(filter, limit))
 	}
 }
 
 // Libs calls the 'libs' op.
-func (client *Client) Libs() (haystack.Grid, error) {
+func (client *Client) Libs(ctx context.Context) (haystack.Grid, error) {
 	switch client.method {
 	case Get:
-		return client.get("libs", map[string]haystack.Val{})
+		return client.get(ctx, "libs", map[string]haystack.Val{})
 	default:
-		return client.post("libs", haystack.EmptyGrid())
+		return client.post(ctx, "libs", haystack.EmptyGrid())
 	}
 }
 
 // LibsWithFilter calls the 'libs' op with a filter grid.
-func (client *Client) LibsWithFilter(filter string, limit int) (haystack.Grid, error) {
+func (client *Client) LibsWithFilter(ctx context.Context, filter string, limit int) (haystack.Grid, error) {
 	switch client.method {
 	case Get:
-		return client.get("libs", filterParams(filter, limit))
+		return client.get(ctx, "libs", filterParams(filter, limit))
 	default:
-		return client.post("libs", filterGrid(filter, limit))
+		return client.post(ctx, "libs", filterGrid(filter, limit))
 	}
 }
 
 // Ops calls the 'ops' op.
-func (client *Client) Ops() (haystack.Grid, error) {
+func (client *Client) Ops(ctx context.Context) (haystack.Grid, error) {
 	switch client.method {
 	case Get:
-		return client.get("ops", map[string]haystack.Val{})
+		return client.get(ctx, "ops", map[string]haystack.Val{})
 	default:
-		return client.post("ops", haystack.EmptyGrid())
+		return client.post(ctx, "ops", haystack.EmptyGrid())
 	}
 }
 
 // OpsWithFilter calls the 'ops' op with a filter grid.
-func (client *Client) OpsWithFilter(filter string, limit int) (haystack.Grid, error) {
+func (client *Client) OpsWithFilter(ctx context.Context, filter string, limit int) (haystack.Grid, error) {
 	switch client.method {
 	case Get:
-		return client.get("ops", filterParams(filter, limit))
+		return client.get(ctx, "ops", filterParams(filter, limit))
 	default:
-		return client.post("ops", filterGrid(filter, limit))
+		return client.post(ctx, "ops", filterGrid(filter, limit))
 	}
 }
 
 // Filetypes calls the 'filetypes' op.
-func (client *Client) Filetypes() (haystack.Grid, error) {
+func (client *Client) Filetypes(ctx context.Context) (haystack.Grid, error) {
 	switch client.method {
 	case Get:
-		return client.get("filetypes", map[string]haystack.Val{})
+		return client.get(ctx, "filetypes", map[string]haystack.Val{})
 	default:
-		return client.post("filetypes", haystack.EmptyGrid())
+		return client.post(ctx, "filetypes", haystack.EmptyGrid())
 	}
 }
 
 // FiletypesWithFilter calls the 'filetypes' op with a filter grid.
-func (client *Client) FiletypesWithFilter(filter string, limit int) (haystack.Grid, error) {
+func (client *Client) FiletypesWithFilter(ctx context.Context, filter string, limit int) (haystack.Grid, error) {
 	switch client.method {
 	case Get:
-		return client.get("filetypes", filterParams(filter, limit))
+		return client.get(ctx, "filetypes", filterParams(filter, limit))
 	default:
-		return client.post("filetypes", filterGrid(filter, limit))
+		return client.post(ctx, "filetypes", filterGrid(filter, limit))
 	}
 }
 
 // Read calls the 'read' op with a filter and no result limit.
-func (client *Client) Read(filter string) (haystack.Grid, error) {
-	return client.ReadLimit(filter, 0)
+func (client *Client) Read(ctx context.Context, filter string) (haystack.Grid, error) {
+	return client.readLimit(ctx, filter, 0)
 }
 
 // ReadLimit calls the 'read' op with a filter and a result limit.
-func (client *Client) ReadLimit(filter string, limit int) (haystack.Grid, error) {
+func (client *Client) ReadLimit(ctx context.Context, filter string, limit int) (haystack.Grid, error) {
+	return client.readLimit(ctx, filter, limit)
+}
+
+func (client *Client) readLimit(ctx context.Context, filter string, limit int) (haystack.Grid, error) {
 	switch client.method {
 	case Get:
-		return client.get("read", filterParams(filter, limit))
+		return client.get(ctx, "read", filterParams(filter, limit))
 	default:
-		return client.post("read", filterGrid(filter, limit))
+		return client.post(ctx, "read", filterGrid(filter, limit))
 	}
 }
 
 // ReadByIds calls the 'read' op with the input ids.
-func (client *Client) ReadByIds(ids []haystack.Ref) (haystack.Grid, error) {
+func (client *Client) ReadByIds(ctx context.Context, ids []haystack.Ref) (haystack.Grid, error) {
 	switch client.method {
 	case Get:
 		if len(ids) > 1 {
@@ -197,33 +202,34 @@ func (client *Client) ReadByIds(ids []haystack.Ref) (haystack.Grid, error) {
 		if len(ids) == 0 {
 			return haystack.EmptyGrid(), nil
 		}
-		return client.get("read", map[string]haystack.Val{"id": ids[0]})
+		return client.get(ctx, "read", map[string]haystack.Val{"id": ids[0]})
 	default:
 		gb := haystack.NewGridBuilder()
 		gb.AddColNoMeta("id")
 		for _, id := range ids {
 			gb.AddRow([]haystack.Val{id})
 		}
-		return client.post("read", gb.ToGrid())
+		return client.post(ctx, "read", gb.ToGrid())
 	}
 }
 
 // Nav calls the 'nav' op to navigate a project for learning and discovery
-func (client *Client) Nav(navId haystack.Val) (haystack.Grid, error) {
+func (client *Client) Nav(ctx context.Context, navId haystack.Val) (haystack.Grid, error) {
 	switch client.method {
 	case Get:
-		return client.get("nav", map[string]haystack.Val{"navId": navId})
+		return client.get(ctx, "nav", map[string]haystack.Val{"navId": navId})
 	default:
 		gb := haystack.NewGridBuilder()
 		gb.AddColNoMeta("navId")
 		gb.AddRow([]haystack.Val{navId})
-		return client.post("nav", gb.ToGrid())
+		return client.post(ctx, "nav", gb.ToGrid())
 	}
 }
 
 // WatchSubCreate calls the 'watchSub' op to create a new subscription. If `lease` is 0 or less, no lease is added
 // to the subscription
 func (client *Client) WatchSubCreate(
+	ctx context.Context,
 	watchDis string,
 	lease haystack.Number,
 	ids []haystack.Ref,
@@ -243,13 +249,14 @@ func (client *Client) WatchSubCreate(
 		for _, id := range ids {
 			gb.AddRow([]haystack.Val{id})
 		}
-		return client.post("watchSub", gb.ToGrid())
+		return client.post(ctx, "watchSub", gb.ToGrid())
 	}
 }
 
 // WatchSubAdd calls the 'watchSub' op to add to an existing subscription. If `lease` is 0 or less, no lease is added
 // to the subscription.
 func (client *Client) WatchSubAdd(
+	ctx context.Context,
 	watchId string,
 	lease haystack.Number,
 	ids []haystack.Ref,
@@ -269,13 +276,14 @@ func (client *Client) WatchSubAdd(
 		for _, id := range ids {
 			gb.AddRow([]haystack.Val{id})
 		}
-		return client.post("watchSub", gb.ToGrid())
+		return client.post(ctx, "watchSub", gb.ToGrid())
 	}
 }
 
 // WatchUnsub calls the 'watchUnsub' op to delete or remove entities from a existing subscription. If `lease` is 0
 // or less, no lease is added to the subscription.
 func (client *Client) WatchUnsub(
+	ctx context.Context,
 	watchId string,
 	ids []haystack.Ref,
 ) (haystack.Grid, error) {
@@ -294,12 +302,13 @@ func (client *Client) WatchUnsub(
 		for _, id := range ids {
 			gb.AddRow([]haystack.Val{id})
 		}
-		return client.post("watchUnsub", gb.ToGrid())
+		return client.post(ctx, "watchUnsub", gb.ToGrid())
 	}
 }
 
 // WatchPoll calls the 'watchPoll' op to poll values of a subscription.
 func (client *Client) WatchPoll(
+	ctx context.Context,
 	watchId string,
 	refresh bool,
 ) (haystack.Grid, error) {
@@ -314,12 +323,12 @@ func (client *Client) WatchPoll(
 
 		gb := haystack.NewGridBuilder()
 		gb.AddMeta(meta)
-		return client.post("watchPoll", gb.ToGrid())
+		return client.post(ctx, "watchPoll", gb.ToGrid())
 	}
 }
 
 // PointWriteStatus calls the 'pointWrite' op to query the point write priority array status for the input id.
-func (client *Client) PointWriteStatus(id haystack.Ref) (haystack.Grid, error) {
+func (client *Client) PointWriteStatus(ctx context.Context, id haystack.Ref) (haystack.Grid, error) {
 	switch client.method {
 	case Get:
 		return haystack.EmptyGrid(), errors.New("'pointWrite' op does not support GET method")
@@ -327,12 +336,13 @@ func (client *Client) PointWriteStatus(id haystack.Ref) (haystack.Grid, error) {
 		gb := haystack.NewGridBuilder()
 		gb.AddColNoMeta("id")
 		gb.AddRow([]haystack.Val{id})
-		return client.post("pointWrite", gb.ToGrid())
+		return client.post(ctx, "pointWrite", gb.ToGrid())
 	}
 }
 
 // PointWrite calls the 'pointWrite' op to write the val to the given point.
 func (client *Client) PointWrite(
+	ctx context.Context,
 	id haystack.Ref,
 	level int,
 	val haystack.Val,
@@ -356,27 +366,27 @@ func (client *Client) PointWrite(
 			haystack.NewStr(who),
 			duration,
 		})
-		return client.post("pointWrite", gb.ToGrid())
+		return client.post(ctx, "pointWrite", gb.ToGrid())
 	}
 }
 
 // HisReadAbsDate calls the 'hisRead' op with an input absolute Date range.
-func (client *Client) HisReadAbsDate(id haystack.Ref, from haystack.Date, to haystack.Date) (haystack.Grid, error) {
+func (client *Client) HisReadAbsDate(ctx context.Context, id haystack.Ref, from haystack.Date, to haystack.Date) (haystack.Grid, error) {
 	rangeString := from.ToZinc() + "," + to.ToZinc()
-	return client.HisRead(id, rangeString)
+	return client.HisRead(ctx, id, rangeString)
 }
 
 // HisReadAbsDateTime calls the 'hisRead' op with an input absolute DateTime range.
-func (client *Client) HisReadAbsDateTime(id haystack.Ref, from haystack.DateTime, to haystack.DateTime) (haystack.Grid, error) {
+func (client *Client) HisReadAbsDateTime(ctx context.Context, id haystack.Ref, from haystack.DateTime, to haystack.DateTime) (haystack.Grid, error) {
 	rangeString := from.ToZinc() + "," + to.ToZinc()
-	return client.HisRead(id, rangeString)
+	return client.HisRead(ctx, id, rangeString)
 }
 
 // HisRead calls the 'hisRead' op with the given range string. See Haystack API docs for accepted rangeString values.
-func (client *Client) HisRead(id haystack.Ref, rangeString string) (haystack.Grid, error) {
+func (client *Client) HisRead(ctx context.Context, id haystack.Ref, rangeString string) (haystack.Grid, error) {
 	switch client.method {
 	case Get:
-		return client.get("hisRead", map[string]haystack.Val{"id": id, "range": haystack.NewStr(rangeString)})
+		return client.get(ctx, "hisRead", map[string]haystack.Val{"id": id, "range": haystack.NewStr(rangeString)})
 	default:
 		gb := haystack.NewGridBuilder()
 		gb.AddColNoMeta("id")
@@ -385,13 +395,13 @@ func (client *Client) HisRead(id haystack.Ref, rangeString string) (haystack.Gri
 			id,
 			haystack.NewStr(rangeString),
 		})
-		return client.post("hisRead", gb.ToGrid())
+		return client.post(ctx, "hisRead", gb.ToGrid())
 	}
 }
 
 // HisWrite calls the 'hisWrite' op with the given id and Dicts of history items. Only the "ts" and "val" fields from
 // the history items are included.
-func (client *Client) HisWrite(id haystack.Ref, hisItems []haystack.Dict) (haystack.Grid, error) {
+func (client *Client) HisWrite(ctx context.Context, id haystack.Ref, hisItems []haystack.Dict) (haystack.Grid, error) {
 	switch client.method {
 	case Get:
 		return haystack.EmptyGrid(), errors.New("'hisWrite' op does not support GET method")
@@ -401,12 +411,12 @@ func (client *Client) HisWrite(id haystack.Ref, hisItems []haystack.Dict) (hayst
 		gb.AddColNoMeta("ts")
 		gb.AddColNoMeta("val")
 		gb.AddRowDicts(hisItems)
-		return client.post("hisWrite", gb.ToGrid())
+		return client.post(ctx, "hisWrite", gb.ToGrid())
 	}
 }
 
 // InvokeAction calls the 'invokeAction' op with the given id, action name, and arguments.
-func (client *Client) InvokeAction(id haystack.Ref, action string, args map[string]haystack.Val) (haystack.Grid, error) {
+func (client *Client) InvokeAction(ctx context.Context, id haystack.Ref, action string, args map[string]haystack.Val) (haystack.Grid, error) {
 	switch client.method {
 	case Get:
 		return haystack.EmptyGrid(), errors.New("'invokeAction' op does not support GET method")
@@ -421,12 +431,12 @@ func (client *Client) InvokeAction(id haystack.Ref, action string, args map[stri
 			rowVals = append(rowVals, val)
 		}
 		gb.AddRow(rowVals)
-		return client.post("invokeAction", gb.ToGrid())
+		return client.post(ctx, "invokeAction", gb.ToGrid())
 	}
 }
 
 // Eval calls the 'eval' op to evaluate a vendor specific expression.
-func (client *Client) Eval(expr string) (haystack.Grid, error) {
+func (client *Client) Eval(ctx context.Context, expr string) (haystack.Grid, error) {
 	switch client.method {
 	case Get:
 		return haystack.EmptyGrid(), errors.New("'eval' op does not support GET method")
@@ -434,21 +444,20 @@ func (client *Client) Eval(expr string) (haystack.Grid, error) {
 		gb := haystack.NewGridBuilder()
 		gb.AddColNoMeta("expr")
 		gb.AddRow([]haystack.Val{haystack.NewStr(expr)})
-		return client.post("eval", gb.ToGrid())
+		return client.post(ctx, "eval", gb.ToGrid())
 	}
 }
 
 // post executes the given operation. The request grid is posted to the client URI and the response is parsed as a grid.
-func (client *Client) post(op string, reqGrid haystack.Grid) (haystack.Grid, error) {
+func (client *Client) post(ctx context.Context, op string, reqGrid haystack.Grid) (haystack.Grid, error) {
 	reqBody := reqGrid.ToZinc()
 
 	reqReader := strings.NewReader(reqBody)
-	req, err := http.NewRequest("POST", client.uri+op, reqReader)
+	req, err := http.NewRequestWithContext(ctx, "POST", client.uri+op, reqReader)
 	if err != nil {
 		return haystack.EmptyGrid(), err
 	}
 	setStandardHeaders(req, client.auth)
-	req.Header.Add("Connection", "Close")
 	resp, err := client.clientHTTP.do(req)
 	if err != nil {
 		return haystack.EmptyGrid(), err
@@ -481,7 +490,7 @@ func (client *Client) post(op string, reqGrid haystack.Grid) (haystack.Grid, err
 }
 
 // post executes the given operation. The request grid is posted to the client URI and the response is parsed as a grid.
-func (client *Client) get(op string, params map[string]haystack.Val) (haystack.Grid, error) {
+func (client *Client) get(ctx context.Context, op string, params map[string]haystack.Val) (haystack.Grid, error) {
 	requestURL, err := url.Parse(client.uri + op)
 	if err != nil {
 		return haystack.EmptyGrid(), err
@@ -492,12 +501,11 @@ func (client *Client) get(op string, params map[string]haystack.Val) (haystack.G
 	}
 	requestURL.RawQuery = query.Encode()
 
-	req, err := http.NewRequest("GET", requestURL.String(), nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", requestURL.String(), nil)
 	if err != nil {
 		return haystack.EmptyGrid(), err
 	}
 	setStandardHeaders(req, client.auth)
-	req.Header.Add("Connection", "Close")
 	resp, err := client.clientHTTP.do(req)
 	if err != nil {
 		return haystack.EmptyGrid(), err
@@ -530,8 +538,8 @@ func (client *Client) get(op string, params map[string]haystack.Val) (haystack.G
 }
 
 // getAuthHeader returns the `Authorization` header to use
-func (client *Client) getAuthHeader() (string, error) {
-	req, err := http.NewRequest("GET", client.authUri(), nil)
+func (client *Client) getAuthHeader(ctx context.Context) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, "GET", client.authUri(), nil)
 	if err != nil {
 		return "", err
 	}
@@ -561,7 +569,7 @@ func (client *Client) getAuthHeader() (string, error) {
 
 	// First try Haystack standard authentication scheme
 	if respWwwAuthenticate != "" {
-		haystackAuthHeader, haystackErr := client.haystackAuth(respWwwAuthenticate)
+		haystackAuthHeader, haystackErr := client.haystackAuth(ctx, respWwwAuthenticate)
 		if haystackErr == nil {
 			return haystackAuthHeader, nil
 		} else {
@@ -570,7 +578,7 @@ func (client *Client) getAuthHeader() (string, error) {
 	}
 
 	// If we can't authenticate with Haystack, try basic auth
-	basicAuthHeader, basicErr := client.basicAuthenticator().authorizationHeader()
+	basicAuthHeader, basicErr := client.basicAuthenticator().authorizationHeader(ctx)
 	if basicErr == nil {
 		return basicAuthHeader, nil
 	} else {
@@ -583,16 +591,16 @@ func (client *Client) getAuthHeader() (string, error) {
 	return "", authErr
 }
 
-func (client *Client) haystackAuth(wwwAuthenticate string) (string, error) {
+func (client *Client) haystackAuth(ctx context.Context, wwwAuthenticate string) (string, error) {
 	helloAuth := authMsgFromString(wwwAuthenticate)
 
 	var authHeader string
 	var authErr error
 	switch strings.ToUpper(helloAuth.scheme) {
 	case "SCRAM":
-		authHeader, authErr = client.scramAuthenticator(helloAuth).authorizationHeader()
+		authHeader, authErr = client.scramAuthenticator(helloAuth).authorizationHeader(ctx)
 	case "PLAINTEXT":
-		authHeader, authErr = client.plaintextAuthenticator().authorizationHeader()
+		authHeader, authErr = client.plaintextAuthenticator().authorizationHeader(ctx)
 	default:
 		return "", NewAuthError("Auth scheme not supported: " + helloAuth.scheme)
 	}

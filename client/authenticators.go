@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/base64"
@@ -21,7 +22,7 @@ type scramAuthenticator struct {
 	initialMsg authMsg
 }
 
-func (authenticator scramAuthenticator) authorizationHeader() (string, error) {
+func (authenticator scramAuthenticator) authorizationHeader(ctx context.Context) (string, error) {
 	hashName := authenticator.initialMsg.get("hash")
 	var hash func() hash.Hash
 	switch strings.ToUpper(hashName) {
@@ -40,7 +41,7 @@ func (authenticator scramAuthenticator) authorizationHeader() (string, error) {
 	for !scram.Step(in) {
 		out := scram.Out()
 
-		req, err := http.NewRequest("GET", authenticator.uri, nil)
+		req, err := http.NewRequestWithContext(ctx, "GET", authenticator.uri, nil)
 		if err != nil {
 			return "", err
 		}
@@ -96,7 +97,7 @@ type plaintextAuthenticator struct {
 	password   string
 }
 
-func (authenticator plaintextAuthenticator) authorizationHeader() (string, error) {
+func (authenticator plaintextAuthenticator) authorizationHeader(ctx context.Context) (string, error) {
 	reqAuth := authMsg{
 		scheme: "plaintext",
 		attrs: map[string]string{
@@ -104,7 +105,7 @@ func (authenticator plaintextAuthenticator) authorizationHeader() (string, error
 			"password": encoding.EncodeToString([]byte(authenticator.password)),
 		},
 	}
-	req, err := http.NewRequest("GET", authenticator.uri, nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", authenticator.uri, nil)
 	if err != nil {
 		return "", err
 	}
@@ -140,12 +141,12 @@ type basicAuthenticator struct {
 	password   string
 }
 
-func (authenticator basicAuthenticator) authorizationHeader() (string, error) {
+func (authenticator basicAuthenticator) authorizationHeader(ctx context.Context) (string, error) {
 	authValue := base64.StdEncoding.EncodeToString([]byte(authenticator.username + ":" + authenticator.password))
 	basicAuth := "Basic " + authValue
 
 	// Test the basic auth to ensure that it works
-	req, err := http.NewRequest("GET", authenticator.uri, nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", authenticator.uri, nil)
 	if err != nil {
 		return "", err
 	}

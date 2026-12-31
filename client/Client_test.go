@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"crypto/sha256"
 	"errors"
 	stdio "io"
@@ -22,7 +23,7 @@ func TestClient_GetEscapesQueryParameters(t *testing.T) {
 		uri:        "http://localhost:8080/api/demo/",
 	}
 
-	_, err := client.get("read", map[string]haystack.Val{
+	_, err := client.get(context.Background(), "read", map[string]haystack.Val{
 		"filter": haystack.NewStr("site & building+area"),
 		"range":  haystack.NewStr("2026-01-01,2026-01/02"),
 	})
@@ -30,6 +31,25 @@ func TestClient_GetEscapesQueryParameters(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, "\"site & building+area\"", mock.query.Get("filter"))
 	assert.Equal(t, "\"2026-01-01,2026-01/02\"", mock.query.Get("range"))
+}
+
+func TestClient_ReadUsesContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	client := &Client{
+		clientHTTP: &clientHTTPContextMock{},
+		uri:        "http://localhost:8080/api/demo/",
+	}
+
+	_, err := client.Read(ctx, "site")
+
+	assert.ErrorIs(t, err, context.Canceled)
+}
+
+type clientHTTPContextMock struct{}
+
+func (clientHTTPContextMock) do(req *http.Request) (*http.Response, error) {
+	return nil, req.Context().Err()
 }
 
 type clientHTTPQueryMock struct {
@@ -53,7 +73,7 @@ func TestClientAuth_NoAuth(t *testing.T) {
 		username:   "test",
 		password:   "test",
 	}
-	openErr := client.Open()
+	openErr := client.Open(context.Background())
 	if openErr != nil {
 		t.Error(openErr)
 	}
@@ -82,7 +102,7 @@ func TestClientAuth_BasicAuth(t *testing.T) {
 		username:   "test",
 		password:   "test",
 	}
-	openErr := client.Open()
+	openErr := client.Open(context.Background())
 	if openErr != nil {
 		t.Error(openErr)
 	}
@@ -116,7 +136,7 @@ func TestClientAuth_Plaintext(t *testing.T) {
 		username:   "test",
 		password:   "test",
 	}
-	openErr := client.Open()
+	openErr := client.Open(context.Background())
 	if openErr != nil {
 		t.Error(openErr)
 	}
@@ -157,7 +177,7 @@ func TestClientAuth_SCRAM(t *testing.T) {
 		password:   "test",
 	}
 
-	openErr := client.Open()
+	openErr := client.Open(context.Background())
 	assert.Nil(t, openErr)
 	assert.Equal(t, "BEARER authToken=pretend-this-is-a-token", client.auth)
 }
@@ -248,7 +268,7 @@ func (clientHTTPScramAuth *clientHTTPScramAuth) do(req *http.Request) (*http.Res
 
 func TestClient_Open(t *testing.T) {
 	client := testPostClient()
-	openErr := client.Open()
+	openErr := client.Open(context.Background())
 	if openErr != nil {
 		t.Error(openErr)
 	}
@@ -256,7 +276,7 @@ func TestClient_Open(t *testing.T) {
 
 func TestClient_About(t *testing.T) {
 	client := testPostClient()
-	actual, aboutErr := client.About()
+	actual, aboutErr := client.About(context.Background())
 	assert.Nil(t, aboutErr)
 	// About returns a Dict so get the first value of expected manually
 	expectedZinc := clientHTTPMock_about
@@ -271,114 +291,114 @@ func TestClient_About(t *testing.T) {
 
 func TestClient_Close(t *testing.T) {
 	client := testPostClient()
-	err := client.Close()
+	err := client.Close(context.Background())
 	assert.Nil(t, err)
 }
 
 func TestClient_Filetypes(t *testing.T) {
-	actual, err := testPostClient().Filetypes()
+	actual, err := testPostClient().Filetypes(context.Background())
 	assert.Nil(t, err)
 	testClient_ValZinc(actual, clientHTTPMock_filetypes, t)
 
-	get, err := testGetClient().Filetypes()
+	get, err := testGetClient().Filetypes(context.Background())
 	assert.Nil(t, err)
 	testClient_ValZinc(get, clientHTTPMock_filetypes, t)
 }
 
 func TestClient_Ops(t *testing.T) {
-	actual, err := testPostClient().Ops()
+	actual, err := testPostClient().Ops(context.Background())
 	assert.Nil(t, err)
 	testClient_ValZinc(actual, clientHTTPMock_ops, t)
 
-	get, err := testGetClient().Ops()
+	get, err := testGetClient().Ops(context.Background())
 	assert.Nil(t, err)
 	testClient_ValZinc(get, clientHTTPMock_ops, t)
 }
 
 func TestClient_Read(t *testing.T) {
-	actual, err := testPostClient().Read("site")
+	actual, err := testPostClient().Read(context.Background(), "site")
 	assert.Nil(t, err)
 	testClient_ValZinc(actual, clientHTTPMock_readSites, t)
 
-	get, err := testGetClient().Read("site")
+	get, err := testGetClient().Read(context.Background(), "site")
 	assert.Nil(t, err)
 	testClient_ValZinc(get, clientHTTPMock_readSites, t)
 }
 
 func TestClient_ReadLimit(t *testing.T) {
-	actual, err := testPostClient().ReadLimit("point", 1)
+	actual, err := testPostClient().ReadLimit(context.Background(), "point", 1)
 	assert.Nil(t, err)
 	testClient_ValZinc(actual, clientHTTPMock_readPoint, t)
 
-	get, err := testGetClient().ReadLimit("point", 1)
+	get, err := testGetClient().ReadLimit(context.Background(), "point", 1)
 	assert.Nil(t, err)
 	testClient_ValZinc(get, clientHTTPMock_readPoint, t)
 }
 
 func TestClient_ReadByIds(t *testing.T) {
-	points, pointsErr := testPostClient().ReadLimit("point", 1)
+	points, pointsErr := testPostClient().ReadLimit(context.Background(), "point", 1)
 	assert.Nil(t, pointsErr)
 	pointRef := points.RowAt(0).Get("id").(haystack.Ref)
 
-	actual, err := testPostClient().ReadByIds([]haystack.Ref{pointRef})
+	actual, err := testPostClient().ReadByIds(context.Background(), []haystack.Ref{pointRef})
 	assert.Nil(t, err)
 	testClient_ValZinc(actual, clientHTTPMock_readPoint, t)
 
-	get, err := testGetClient().ReadByIds([]haystack.Ref{pointRef})
+	get, err := testGetClient().ReadByIds(context.Background(), []haystack.Ref{pointRef})
 	assert.Nil(t, err)
 	testClient_ValZinc(get, clientHTTPMock_readPoint, t)
 }
 
 func TestClient_HisRead(t *testing.T) {
-	points, pointsErr := testPostClient().ReadLimit("point", 1)
+	points, pointsErr := testPostClient().ReadLimit(context.Background(), "point", 1)
 	assert.Nil(t, pointsErr)
 	pointRef := points.RowAt(0).Get("id").(haystack.Ref)
 
-	actual, err := testPostClient().HisRead(pointRef, "yesterday")
+	actual, err := testPostClient().HisRead(context.Background(), pointRef, "yesterday")
 	assert.Nil(t, err)
 	testClient_ValZinc(actual, clientHTTPMock_hisRead20210103, t)
 
-	get, err := testGetClient().HisRead(pointRef, "yesterday")
+	get, err := testGetClient().HisRead(context.Background(), pointRef, "yesterday")
 	assert.Nil(t, err)
 	testClient_ValZinc(get, clientHTTPMock_hisRead20210103, t)
 }
 
 func TestClient_HisReadAbsDate(t *testing.T) {
-	points, pointsErr := testPostClient().ReadLimit("point", 1)
+	points, pointsErr := testPostClient().ReadLimit(context.Background(), "point", 1)
 	assert.Nil(t, pointsErr)
 	pointRef := points.RowAt(0).Get("id").(haystack.Ref)
 
 	fromDate := haystack.NewDate(2020, 10, 4)
 	toDate := haystack.NewDate(2020, 10, 5)
 
-	actual, err := testPostClient().HisReadAbsDate(pointRef, fromDate, toDate)
+	actual, err := testPostClient().HisReadAbsDate(context.Background(), pointRef, fromDate, toDate)
 	assert.Nil(t, err)
 	testClient_ValZinc(actual, clientHTTPMock_hisRead20201004to6, t)
 
-	get, err := testGetClient().HisReadAbsDate(pointRef, fromDate, toDate)
+	get, err := testGetClient().HisReadAbsDate(context.Background(), pointRef, fromDate, toDate)
 	assert.Nil(t, err)
 	testClient_ValZinc(get, clientHTTPMock_hisRead20201004to6, t)
 }
 
 func TestClient_HisReadAbsDateTime(t *testing.T) {
-	points, pointsErr := testPostClient().ReadLimit("point", 1)
+	points, pointsErr := testPostClient().ReadLimit(context.Background(), "point", 1)
 	assert.Nil(t, pointsErr)
 	pointRef := points.RowAt(0).Get("id").(haystack.Ref)
 
 	fromTs, _ := haystack.NewDateTimeFromString("2020-10-04T00:00:00-07:00 Los_Angeles")
 	toTs, _ := haystack.NewDateTimeFromString("2020-10-05T00:00:00-07:00 Los_Angeles")
 
-	actual, err := testPostClient().HisReadAbsDateTime(pointRef, fromTs, toTs)
+	actual, err := testPostClient().HisReadAbsDateTime(context.Background(), pointRef, fromTs, toTs)
 	assert.Nil(t, err)
 	testClient_ValZinc(actual, clientHTTPMock_hisReadDateTimes, t)
 
-	get, err := testGetClient().HisReadAbsDateTime(pointRef, fromTs, toTs)
+	get, err := testGetClient().HisReadAbsDateTime(context.Background(), pointRef, fromTs, toTs)
 	assert.Nil(t, err)
 	testClient_ValZinc(get, clientHTTPMock_hisReadDateTimes, t)
 }
 
 func TestClient_WatchSubCreate(t *testing.T) {
-	actual, err := testPostClient().WatchSubCreate(
+	actual, err := testPostClient().WatchSubCreate(context.Background(),
 		"abc",
 		haystack.NewNumber(1, "min"),
 		[]haystack.Ref{haystack.NewRef("abc-123", "")},
@@ -388,7 +408,7 @@ func TestClient_WatchSubCreate(t *testing.T) {
 }
 
 func TestClient_WatchSubAdd(t *testing.T) {
-	actual, err := testPostClient().WatchSubAdd(
+	actual, err := testPostClient().WatchSubAdd(context.Background(),
 		"abc",
 		haystack.NewNumber(1, "min"),
 		[]haystack.Ref{haystack.NewRef("abc-123", "")},
@@ -398,13 +418,13 @@ func TestClient_WatchSubAdd(t *testing.T) {
 }
 
 func TestClient_WatchUnsub(t *testing.T) {
-	actual, err := testPostClient().WatchUnsub("abc", []haystack.Ref{haystack.NewRef("abc-123", "")})
+	actual, err := testPostClient().WatchUnsub(context.Background(), "abc", []haystack.Ref{haystack.NewRef("abc-123", "")})
 	assert.Nil(t, err)
 	testClient_ValZinc(actual, emptyRes, t)
 }
 
 func TestClient_Eval(t *testing.T) {
-	actual, err := testPostClient().Eval("read(point)")
+	actual, err := testPostClient().Eval(context.Background(), "read(point)")
 	assert.Nil(t, err)
 	testClient_ValZinc(actual, clientHTTPMock_readPoint, t)
 }

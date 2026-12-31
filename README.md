@@ -14,6 +14,7 @@ This package can be used by importing `github.com/NeedleInAJayStack/haystack` (a
 package main
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/NeedleInAJayStack/haystack"
@@ -21,17 +22,18 @@ import (
 )
 
 func main() {
+	ctx := context.Background()
 	client := client.NewClient(
 		// INSERT YOUR URL AND CREDENTIALS
 		"http://server/haystack",
 		"username",
 		"password",
 	)
-	openErr := client.Open()
+	openErr := client.Open(ctx)
 	if openErr != nil {
 		fmt.Println(openErr)
 	}
-	sites, readErr := client.Read("site")
+	sites, readErr := client.Read(ctx, "site")
 	if readErr != nil {
 		fmt.Println(readErr)
 	}

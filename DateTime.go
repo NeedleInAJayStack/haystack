@@ -21,7 +21,7 @@ func NewDateTime(date Date, htime Time, tzOffset int, tz string) DateTime {
 		htime.hour,
 		htime.min,
 		htime.sec,
-		htime.ms*1000,
+		htime.ms*1_000_000,
 		loc,
 	)
 	return DateTime{
@@ -42,7 +42,7 @@ func NewDateTimeRaw(year int, month int, day int, hour int, min int, sec int, ms
 		hour,
 		min,
 		sec,
-		ms*1000,
+		ms*1_000_000,
 		loc,
 	)
 	return DateTime{time: goTime}, nil

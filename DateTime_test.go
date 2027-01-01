@@ -9,14 +9,14 @@ import (
 )
 
 func TestDateTime_NewDateTimeRaw(t *testing.T) {
-	utc, err := NewDateTimeRaw(2020, 8, 17, 23, 07, 10, 0, "UTC")
+	utc, err := NewDateTimeRaw(2020, 8, 17, 23, 07, 10, 5, "UTC")
 	assert.Nil(t, err)
 	assert.Equal(t, 2020, utc.time.Year())
 	assert.Equal(t, time.August, utc.time.Month())
 	assert.Equal(t, 17, utc.time.Day())
 	assert.Equal(t, 7, utc.time.Minute())
 	assert.Equal(t, 10, utc.time.Second())
-	assert.Equal(t, 0, utc.time.Nanosecond())
+	assert.Equal(t, 5_000_000, utc.time.Nanosecond())
 	assert.Equal(t, "UTC", utc.time.Location().String())
 }
 

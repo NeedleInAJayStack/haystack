@@ -15,13 +15,13 @@ func TestCoord_NewCoord(t *testing.T) {
 		t.Error(valid.lng)
 	}
 
-	invalid := NewCoord(100.0, -50.0)
-	if invalid.lat != 90.0 {
-		t.Error(invalid.lat)
-	}
-	if invalid.lng != 0 {
-		t.Error(invalid.lng)
-	}
+	western := NewCoord(37.545, -77.449)
+	assert.Equal(t, -77.449, western.lng)
+
+	invalid := NewCoord(100.0, -200.0)
+	assert.Equal(t, 90.0, invalid.lat)
+	assert.Equal(t, -180.0, invalid.lng)
+	assert.Equal(t, 180.0, NewCoord(0, 200.0).lng)
 }
 
 func TestCoord_ToZinc(t *testing.T) {

@@ -4,8 +4,7 @@ This package is a Go implementation of the Haystack API as defined in the [Proje
 - A Haystack Client
 - The Haystack type system
 - Zinc encoding and decoding
-- JSON encoding and decoding
-- Hayson encoding
+- JSON (Haystack JSON v4) encoding and decoding
 
 ## How To Use
 This package can be used by importing `github.com/NeedleInAJayStack/haystack` (as is the norm in Go). Here is an example that uses the client:
@@ -48,7 +47,6 @@ func main() {
 ## Future Efforts
 These are enhancement ideas, in no particular order.
 
-- Add Hayson unmarshalling
 - Add a Haystack server implementation
 
 ## Contributing

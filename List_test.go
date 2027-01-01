@@ -48,22 +48,13 @@ func TestList_MarshalJSON(t *testing.T) {
 			NewRef("null", ""),
 		},
 	)
-	valTest_MarshalJSON(list, "[\"n:5.5\",\"h:23:07:10\",\"r:null\"]", t)
+	valTest_MarshalJSON(list, "[5.5,{\"_kind\":\"time\",\"val\":\"23:07:10\"},{\"_kind\":\"ref\",\"val\":\"null\"}]", t)
 }
 
 func TestList_UnmarshalJSON(t *testing.T) {
 	var list List
-	json.Unmarshal([]byte("[\"n:5.5\",\"h:23:07:10\",\"r:null\"]"), &list)
-	assert.Equal(t, list.ToZinc(), "[5.5, 23:07:10, @null]")
-}
+	assert.NoError(t, json.Unmarshal([]byte(`[5.5,{"_kind":"time","val":"23:07:10"},{"_kind":"ref","val":"null"}]`), &list))
+	assert.Equal(t, "[5.5, 23:07:10, @null]", list.ToZinc())
 
-func TestList_MarshalHayson(t *testing.T) {
-	list := NewList(
-		[]Val{
-			NewNumber(5.5, ""),
-			NewTime(23, 7, 10, 0),
-			NewRef("null", ""),
-		},
-	)
-	valTest_MarshalHayson(list, "[{\"_kind\":\"number\",\"val\":5.5},{\"_kind\":\"time\",\"val\":\"23:07:10\"},{\"_kind\":\"ref\",\"val\":\"null\"}]", t)
+	assert.Error(t, json.Unmarshal([]byte(`[{"_kind":"nope"}]`), &list))
 }

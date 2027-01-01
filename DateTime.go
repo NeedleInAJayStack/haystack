@@ -2,7 +2,6 @@ package haystack
 
 import (
 	"encoding/json"
-	"errors"
 	"strings"
 	"time"
 )
@@ -79,10 +78,6 @@ func NewDateTimeFromGo(goTime time.Time) DateTime {
 	}
 }
 
-func dateTimeDef() DateTime {
-	return NewDateTime(Date{}, Time{}, 0, "UTC")
-}
-
 // Date returns the date of the object.
 func (dateTime DateTime) Date() Date {
 	// We format it because time.Day doesn't show timezone adjustments
@@ -117,7 +112,7 @@ func (dateTime DateTime) ToTz(shortName string) (DateTime, error) {
 // ToZinc represents the object as: "YYYY-MM-DD'T'hh:mm:ss.FFFz zzzz"
 func (dateTime DateTime) ToZinc() string {
 	buf := strings.Builder{}
-	dateTime.encodeTo(&buf, true)
+	dateTime.encodeTo(&buf)
 	return buf.String()
 }
 
@@ -131,57 +126,56 @@ func (dateTime DateTime) ToGo() time.Time {
 	return dateTime.time
 }
 
-// MarshalJSON representes the object as: "t:YYYY-MM-DD'T'hh:mm:ss.FFFz zzzz"
+// MarshalJSON represents the object as: {"_kind":"dateTime","val":"YYYY-MM-DD'T'hh:mm:ss.FFFz","tz":"zzzz"}
 func (dateTime DateTime) MarshalJSON() ([]byte, error) {
-	buf := strings.Builder{}
-	buf.WriteString("t:")
-	dateTime.encodeTo(&buf, true)
-	return json.Marshal(buf.String())
+	return json.Marshal(struct {
+		Kind string `json:"_kind"`
+		Val  string `json:"val"`
+		Tz   string `json:"tz,omitempty"`
+	}{"dateTime", dateTime.time.Format(time.RFC3339Nano), dateTime.Tz()})
 }
 
-// UnmarshalJSON interprets the json value: "t:YYYY-MM-DD'T'hh:mm:ss.FFFz zzzz"
+// UnmarshalJSON decodes the Haystack JSON representation of a DateTime.
 func (dateTime *DateTime) UnmarshalJSON(buf []byte) error {
-	var jsonStr string
-	err := json.Unmarshal(buf, &jsonStr)
-	if err != nil {
+	val, err := unmarshalVal(buf)
+	if err != nil || val == nil {
 		return err
 	}
-
-	newDateTime, newErr := dateTimeFromJSON(jsonStr)
-	*dateTime = newDateTime
-	return newErr
-}
-
-func dateTimeFromJSON(jsonStr string) (DateTime, error) {
-	if !strings.HasPrefix(jsonStr, "t:") {
-		return dateTimeDef(), errors.New("value does not begin with 't:'")
+	typed, ok := val.(DateTime)
+	if !ok {
+		return typeError("DateTime", val)
 	}
-	dateTimeStr := jsonStr[2:]
+	*dateTime = typed
+	return nil
+}
 
-	parseDateTime, parseErr := NewDateTimeFromString(dateTimeStr)
-	if parseErr != nil {
-		return dateTimeDef(), parseErr
+// dateTimeFromJSON treats a missing "tz" as UTC.
+func dateTimeFromJSON(obj map[string]interface{}) (DateTime, error) {
+	val, err := stringField(obj, "val")
+	if err != nil {
+		return DateTime{}, err
 	}
-	return parseDateTime, nil
+	tz, err := optionalStringField(obj, "tz")
+	if err != nil {
+		return DateTime{}, err
+	}
+	goTime, err := time.Parse(time.RFC3339Nano, val)
+	if err != nil {
+		return DateTime{}, err
+	}
+	if longName, ok := tzShortNameMap[tz]; ok {
+		tz = longName
+	}
+	location, err := time.LoadLocation(tz) // An empty name loads UTC
+	if err != nil {
+		return DateTime{}, err
+	}
+	return DateTime{time: goTime.In(location)}, nil
 }
-
-// MarshalHayson representes the object as: "{\"_kind\":\"dateTime\",\"val\":\"YYYY-MM-DD'T'hh:mm:ss.FFFz\",\"tz\":\"zzzz\"}"
-func (dateTime DateTime) MarshalHayson() ([]byte, error) {
-	buf := strings.Builder{}
-	buf.WriteString("{\"_kind\":\"dateTime\",\"val\":\"")
-	dateTime.encodeTo(&buf, false)
-	buf.WriteString("\",\"tz\":\"")
-	buf.WriteString(dateTime.Tz())
-	buf.WriteString("\"}")
-	return []byte(buf.String()), nil
-}
-
-func (dateTime DateTime) encodeTo(buf *strings.Builder, includeTz bool) {
+func (dateTime DateTime) encodeTo(buf *strings.Builder) {
 	buf.WriteString(dateTime.time.Format(time.RFC3339Nano))
-	if includeTz {
-		buf.WriteRune(' ')
-		buf.WriteString(dateTime.Tz())
-	}
+	buf.WriteRune(' ')
+	buf.WriteString(dateTime.Tz())
 }
 
 // Maps from a short timezone name to the long version. The reverse mapping is to take the last element of a '/' split.

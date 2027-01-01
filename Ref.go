@@ -1,10 +1,6 @@
 package haystack
 
-import (
-	"encoding/json"
-	"errors"
-	"strings"
-)
+import "encoding/json"
 
 // Ref wraps a string reference identifier and display name.
 type Ref struct {
@@ -37,60 +33,37 @@ func (ref Ref) ToZinc() string {
 	return result
 }
 
-// MarshalJSON representes the object as: "r:<id> [dis]"
+// MarshalJSON represents the object as: {"_kind":"ref","val":<id>,["dis":<dis>]}
 func (ref Ref) MarshalJSON() ([]byte, error) {
-	result := "r:" + ref.id
-	if ref.dis != "" {
-		result = result + " " + ref.dis
-	}
-	return json.Marshal(result)
+	return json.Marshal(struct {
+		Kind string `json:"_kind"`
+		Val  string `json:"val"`
+		Dis  string `json:"dis,omitempty"`
+	}{"ref", ref.id, ref.dis})
 }
 
-// UnmarshalJSON interprets the json value: "r:<id> [dis]"
+// UnmarshalJSON decodes the Haystack JSON representation of a Ref.
 func (ref *Ref) UnmarshalJSON(buf []byte) error {
-	var jsonStr string
-	err := json.Unmarshal(buf, &jsonStr)
-	if err != nil {
+	val, err := unmarshalVal(buf)
+	if err != nil || val == nil {
 		return err
 	}
-
-	newRef, newErr := refFromJSON(jsonStr)
-	*ref = newRef
-	return newErr
+	typed, ok := val.(Ref)
+	if !ok {
+		return typeError("Ref", val)
+	}
+	*ref = typed
+	return nil
 }
 
-func refFromJSON(jsonStr string) (Ref, error) {
-	if !strings.HasPrefix(jsonStr, "r:") {
-		return Ref{}, errors.New("value does not begin with 'r:'")
+func refFromJSON(obj map[string]interface{}) (Ref, error) {
+	id, err := stringField(obj, "val")
+	if err != nil {
+		return Ref{}, err
 	}
-	refStr := jsonStr[2:]
-	firstSpaceIndex := strings.Index(refStr, " ")
-
-	if firstSpaceIndex == -1 {
-		return NewRef(refStr, ""), nil
-	} else {
-		id := refStr[:firstSpaceIndex]
-		dis := refStr[firstSpaceIndex+1:]
-		return NewRef(id, dis), nil
-	}
+	dis, err := optionalStringField(obj, "dis")
+	return NewRef(id, dis), err
 }
-
-// MarshalHayson representes the object as: "{"_kind":"ref","val":<id>,["dis":<dis>]}"
-func (ref Ref) MarshalHayson() ([]byte, error) {
-	buf := strings.Builder{}
-
-	buf.WriteString("{\"_kind\":\"ref\",\"val\":\"")
-	buf.WriteString(ref.id)
-	buf.WriteString("\"")
-	if ref.dis != "" {
-		buf.WriteString(",\"dis\":\"")
-		buf.WriteString(ref.dis)
-		buf.WriteString("\"")
-	}
-	buf.WriteString("}")
-	return []byte(buf.String()), nil
-}
-
 func IsIdChar(char rune) bool {
 	return ('a' <= char && char <= 'z') ||
 		('A' <= char && char <= 'Z') ||

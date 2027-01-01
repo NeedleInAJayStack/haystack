@@ -105,47 +105,26 @@ func TestGrid_MarshalJSON(t *testing.T) {
 	grid := newGridSimple()
 	// Remember all dicts are alphabetical.
 	json := "{" +
+		"\"_kind\":\"grid\"," +
 		"\"meta\":{\"dis\":\"Site Energy Summary\",\"ver\":\"3.0\"}," +
 		"\"cols\":[" +
-		"{\"dis\":\"Sites\",\"name\":\"siteName\"}," +
-		"{\"dis\":\"Value\",\"name\":\"val\"}" +
+		"{\"name\":\"siteName\",\"meta\":{\"dis\":\"Sites\"}}," +
+		"{\"name\":\"val\",\"meta\":{\"dis\":\"Value\"}}" +
 		"]," +
 		"\"rows\":[" +
-		"{\"siteName\":\"Site 1\",\"val\":\"n:356.214 kW\"}," +
-		"{\"siteName\":\"Site 2\",\"val\":\"n:463.028 kW\"}" +
+		"{\"siteName\":\"Site 1\",\"val\":{\"_kind\":\"number\",\"val\":356.214,\"unit\":\"kW\"}}," +
+		"{\"siteName\":\"Site 2\",\"val\":{\"_kind\":\"number\",\"val\":463.028,\"unit\":\"kW\"}}" +
 		"]" +
 		"}"
 	valTest_MarshalJSON(grid, json, t)
 }
 
-func TestGrid_UnmarshalJSON(t *testing.T) {
-	// Remember all dicts are alphabetical.
-	jsonLiteral := "{" +
-		"\"meta\":{\"dis\":\"Site Energy Summary\",\"ver\":\"3.0\"}," +
-		"\"cols\":[" +
-		"{\"dis\":\"Sites\",\"name\":\"siteName\"}," +
-		"{\"dis\":\"Value\",\"name\":\"val\"}" +
-		"]," +
-		"\"rows\":[" +
-		"{\"siteName\":\"Site 1\",\"val\":\"n:356.214 kW\"}," +
-		"{\"siteName\":\"Site 2\",\"val\":\"n:463.028 kW\"}" +
-		"]" +
-		"}"
-	zinc := `ver:"3.0" dis:"Site Energy Summary"
-siteName dis:"Sites", val dis:"Value"
-"Site 1", 356.214kW
-"Site 2", 463.028kW`
-
-	var grid Grid
-	json.Unmarshal([]byte(jsonLiteral), &grid)
-	assert.Equal(t, grid.ToZinc(), zinc)
-}
-
 func TestGrid_MarshalJSON_empty(t *testing.T) {
 	grid := EmptyGrid()
 	json := "{" +
+		"\"_kind\":\"grid\"," +
 		"\"meta\":{\"ver\":\"3.0\"}," +
-		"\"cols\":[]," + // Empty lists are marshaled as null
+		"\"cols\":[]," +
 		"\"rows\":[]" +
 		"}"
 	valTest_MarshalJSON(grid, json, t)
@@ -153,36 +132,37 @@ func TestGrid_MarshalJSON_empty(t *testing.T) {
 
 func TestGrid_MarshalJSON_nested(t *testing.T) {
 	grid := newGridNested()
-	// I tried to make it easier to see, but the go formatting is making it hard. See raw value below and use a formatter if needed
-	// {"meta":{"ver":"3.0"},"cols":[{"name":"type"},{"name":"val"}],"rows":[{"type":"list","val":["n:1","n:2","n:3"]},{"type":"dict","val":{"dis":"Dict!","foo":"m:"}},{"type":"grid","val":{"meta":{"ver":"3.0"},"cols":[{"name":"a"},{"name":"b"}],"rows":[{"a":"n:1","b":{"meta":{"ver":"3.0"},"cols":[{"name":"c"},{"name":"d"}],"rows":[{"c":"n:5","d":"n:6"}]}},{"a":"n:3","b":"n:4"}]}},{"type":"scalar","val":"simple string"}]}
 	json := "{" +
+		"\"_kind\":\"grid\"," +
 		"\"meta\":{\"ver\":\"3.0\"}," +
 		"\"cols\":[" +
 		"{\"name\":\"type\"}," +
 		"{\"name\":\"val\"}" +
 		"]," +
 		"\"rows\":[" +
-		"{\"type\":\"list\",\"val\":[\"n:1\",\"n:2\",\"n:3\"]}," +
-		"{\"type\":\"dict\",\"val\":{\"dis\":\"Dict!\",\"foo\":\"m:\"}}," +
+		"{\"type\":\"list\",\"val\":[1,2,3]}," +
+		"{\"type\":\"dict\",\"val\":{\"dis\":\"Dict!\",\"foo\":{\"_kind\":\"marker\"}}}," +
 		"{\"type\":\"grid\",\"val\":{" + // Start nested 1
+		"\"_kind\":\"grid\"," +
 		"\"meta\":{\"ver\":\"3.0\"}," +
 		"\"cols\":[" +
 		"{\"name\":\"a\"}," +
 		"{\"name\":\"b\"}" +
 		"]," +
 		"\"rows\":[" +
-		"{\"a\":\"n:1\",\"b\":{" + // Start nested 2
+		"{\"a\":1,\"b\":{" + // Start nested 2
+		"\"_kind\":\"grid\"," +
 		"\"meta\":{\"ver\":\"3.0\"}," +
 		"\"cols\":[" +
 		"{\"name\":\"c\"}," +
 		"{\"name\":\"d\"}" +
 		"]," +
 		"\"rows\":[" +
-		"{\"c\":\"n:5\",\"d\":\"n:6\"}" +
+		"{\"c\":5,\"d\":6}" +
 		"]" +
 		"}" + // End nested 2
 		"}," +
-		"{\"a\":\"n:3\",\"b\":\"n:4\"}" +
+		"{\"a\":3,\"b\":4}" +
 		"]" +
 		"}" + // End nested 1
 		"}," +
@@ -190,79 +170,6 @@ func TestGrid_MarshalJSON_nested(t *testing.T) {
 		"]" +
 		"}"
 	valTest_MarshalJSON(grid, json, t)
-}
-
-func TestGrid_MarshalHayson(t *testing.T) {
-	grid := newGridSimple()
-	// Remember all dicts are alphabetical.
-	json := "{" +
-		"\"_kind\":\"grid\"," +
-		"\"meta\":{\"_kind\":\"dict\",\"dis\":\"Site Energy Summary\",\"ver\":\"3.0\"}," +
-		"\"cols\":[" +
-		"{\"_kind\":\"dict\",\"dis\":\"Sites\",\"name\":\"siteName\"}," +
-		"{\"_kind\":\"dict\",\"dis\":\"Value\",\"name\":\"val\"}" +
-		"]," +
-		"\"rows\":[" +
-		"{\"_kind\":\"dict\",\"siteName\":\"Site 1\",\"val\":{\"_kind\":\"number\",\"val\":356.214,\"unit\":\"kW\"}}," +
-		"{\"_kind\":\"dict\",\"siteName\":\"Site 2\",\"val\":{\"_kind\":\"number\",\"val\":463.028,\"unit\":\"kW\"}}" +
-		"]" +
-		"}"
-	valTest_MarshalHayson(grid, json, t)
-}
-
-func TestGrid_MarshalHayson_empty(t *testing.T) {
-	grid := EmptyGrid()
-	json := "{" +
-		"\"_kind\":\"grid\"," +
-		"\"meta\":{\"_kind\":\"dict\",\"ver\":\"3.0\"}," +
-		"\"cols\":[]," +
-		"\"rows\":[]" +
-		"}"
-	valTest_MarshalHayson(grid, json, t)
-}
-
-func TestGrid_MarshalHayson_nested(t *testing.T) {
-	grid := newGridNested()
-	// I tried to make it easier to see, but the go formatting is making it hard. See raw value below and use a formatter if needed
-	// {"_kind":"grid","meta":{"_kind":"dict","ver":"3.0"},"cols":[{"_kind":"dict","name":"type"},{"_kind":"dict","name":"val"}],"rows":[{"_kind":"dict","type":"list","val":[{"_kind":"number","val":1},{"_kind":"number","val":2},{"_kind":"number","val":3}]},{"_kind":"dict","type":"dict","val":{"_kind":"dict","dis":"Dict!","foo":{"_kind":"marker"}}},{"_kind":"dict","type":"grid","val":{"_kind":"grid","meta":{"_kind":"dict","ver":"3.0"},"cols":[{"_kind":"dict","name":"a"},{"_kind":"dict","name":"b"}],"rows":[{"_kind":"dict","a":{"_kind":"number","val":1},"b":{"_kind":"grid","meta":{"_kind":"dict","ver":"3.0"},"cols":[{"_kind":"dict","name":"c"},{"_kind":"dict","name":"d"}],"rows":[{"_kind":"dict","c":{"_kind":"number","val":5},"d":{"_kind":"number","val":6}}]}},{"_kind":"dict","a":{"_kind":"number","val":3},"b":{"_kind":"number","val":4}}]}},{"_kind":"dict","type":"scalar","val":"simple string"}]}
-	json := "{" +
-		"\"_kind\":\"grid\"," +
-		"\"meta\":{\"_kind\":\"dict\",\"ver\":\"3.0\"}," +
-		"\"cols\":[" +
-		"{\"_kind\":\"dict\",\"name\":\"type\"}," +
-		"{\"_kind\":\"dict\",\"name\":\"val\"}" +
-		"]," +
-		"\"rows\":[" +
-		"{\"_kind\":\"dict\",\"type\":\"list\",\"val\":[{\"_kind\":\"number\",\"val\":1},{\"_kind\":\"number\",\"val\":2},{\"_kind\":\"number\",\"val\":3}]}," +
-		"{\"_kind\":\"dict\",\"type\":\"dict\",\"val\":{\"_kind\":\"dict\",\"dis\":\"Dict!\",\"foo\":{\"_kind\":\"marker\"}}}," +
-		"{\"_kind\":\"dict\",\"type\":\"grid\",\"val\":{" + // Start nested 1
-		"\"_kind\":\"grid\"," +
-		"\"meta\":{\"_kind\":\"dict\",\"ver\":\"3.0\"}," +
-		"\"cols\":[" +
-		"{\"_kind\":\"dict\",\"name\":\"a\"}," +
-		"{\"_kind\":\"dict\",\"name\":\"b\"}" +
-		"]," +
-		"\"rows\":[" +
-		"{\"_kind\":\"dict\",\"a\":{\"_kind\":\"number\",\"val\":1},\"b\":{" + // Start nested 2
-		"\"_kind\":\"grid\"," +
-		"\"meta\":{\"_kind\":\"dict\",\"ver\":\"3.0\"}," +
-		"\"cols\":[" +
-		"{\"_kind\":\"dict\",\"name\":\"c\"}," +
-		"{\"_kind\":\"dict\",\"name\":\"d\"}" +
-		"]," +
-		"\"rows\":[" +
-		"{\"_kind\":\"dict\",\"c\":{\"_kind\":\"number\",\"val\":5},\"d\":{\"_kind\":\"number\",\"val\":6}}" +
-		"]" +
-		"}" + // End nested 2
-		"}," +
-		"{\"_kind\":\"dict\",\"a\":{\"_kind\":\"number\",\"val\":3},\"b\":{\"_kind\":\"number\",\"val\":4}}" +
-		"]" +
-		"}" + // End nested 1
-		"}," +
-		"{\"_kind\":\"dict\",\"type\":\"scalar\",\"val\":\"simple string\"}" +
-		"]" +
-		"}"
-	valTest_MarshalHayson(grid, json, t)
 }
 
 // Zinc representation:
@@ -389,4 +296,24 @@ func newGridNested() Grid {
 		},
 	)
 	return gb.ToGrid()
+}
+
+func TestGrid_UnmarshalJSON(t *testing.T) {
+	for _, expected := range []Grid{EmptyGrid(), newGridSimple(), newGridNested()} {
+		bytes, err := json.Marshal(expected)
+		assert.NoError(t, err)
+
+		var actual Grid
+		assert.NoError(t, json.Unmarshal(bytes, &actual))
+		assert.Equal(t, expected.ToZinc(), actual.ToZinc())
+	}
+
+	for _, input := range []string{
+		`{}`,
+		`{"_kind":"grid","meta":1,"cols":[],"rows":[]}`,
+		`{"_kind":"grid","meta":{},"cols":[1],"rows":[]}`,
+		`{"_kind":"grid","meta":{},"cols":[],"rows":[1]}`,
+	} {
+		assert.Error(t, json.Unmarshal([]byte(input), &Grid{}), input)
+	}
 }

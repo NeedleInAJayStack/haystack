@@ -1,10 +1,6 @@
 package haystack
 
-import (
-	"encoding/json"
-	"errors"
-	"strings"
-)
+import "encoding/json"
 
 // XStr is an extended string which is a type name and value encoded as a string.
 // It is used as a generic value when an XStr is decoded without any predefined type.
@@ -38,45 +34,45 @@ func (xStr XStr) ToZinc() string {
 	return result
 }
 
-// MarshalJSON representes the object as: "x:<valType>:<val>"
+// MarshalJSON represents the object as: {"_kind":"xstr","type":<valType>,"val":<val>}
 func (xStr XStr) MarshalJSON() ([]byte, error) {
-	result := "x:"
-	result = result + xStr.valType
-	result = result + ":"
-	result = result + xStr.val
-
-	return json.Marshal(result)
+	return marshalXStr(xStr.valType, xStr.val)
 }
 
-// UnmarshalJSON interprets the json value: "x:<valType>:<val>"
+func marshalXStr(valType string, val string) ([]byte, error) {
+	return json.Marshal(struct {
+		Kind string `json:"_kind"`
+		Type string `json:"type"`
+		Val  string `json:"val"`
+	}{"xstr", valType, val})
+}
+
+// UnmarshalJSON decodes the Haystack JSON representation of a XStr.
 func (xStr *XStr) UnmarshalJSON(buf []byte) error {
-	var jsonStr string
-	err := json.Unmarshal(buf, &jsonStr)
-	if err != nil {
+	val, err := unmarshalVal(buf)
+	if err != nil || val == nil {
 		return err
 	}
-
-	newXStr, newErr := xStrFromJSON(jsonStr)
-	*xStr = newXStr
-	return newErr
-}
-
-func xStrFromJSON(jsonStr string) (XStr, error) {
-	if !strings.HasPrefix(jsonStr, "x:") {
-		return XStr{}, errors.New("value does not begin with 'x:'")
+	typed, ok := val.(XStr)
+	if !ok {
+		return typeError("XStr", val)
 	}
-	jsonSplit := strings.Split(jsonStr[2:], ":")
-
-	return NewXStr(jsonSplit[0], jsonSplit[1]), nil
+	*xStr = typed
+	return nil
 }
 
-// MarshalHayson representes the object as: "{\"_kind\":\"xstr\",\"type\":\"<valType>\",\"val\":\"<val>\"}"
-func (xStr XStr) MarshalHayson() ([]byte, error) {
-	builder := new(strings.Builder)
-	builder.WriteString("{\"_kind\":\"xstr\",\"type\":\"")
-	builder.WriteString(xStr.valType)
-	builder.WriteString("\",\"val\":\"")
-	builder.WriteString(xStr.val)
-	builder.WriteString("\"}")
-	return []byte(builder.String()), nil
+// xStrFromJSON returns a Bin for the "Bin" type, and an XStr otherwise.
+func xStrFromJSON(obj map[string]interface{}) (Val, error) {
+	valType, err := stringField(obj, "type")
+	if err != nil {
+		return nil, err
+	}
+	val, err := stringField(obj, "val")
+	if err != nil {
+		return nil, err
+	}
+	if valType == "Bin" {
+		return NewBin(val), nil
+	}
+	return NewXStr(valType, val), nil
 }

@@ -1,7 +1,6 @@
 package haystack
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -18,12 +17,5 @@ func TestBool_MarshalJSON(t *testing.T) {
 }
 
 func TestBool_UnmarshalJSON(t *testing.T) {
-	var bool Bool
-	json.Unmarshal([]byte("true"), &bool)
-	assert.Equal(t, bool, NewBool(true))
-}
-
-func TestBool_MarshalHayson(t *testing.T) {
-	valTest_MarshalHayson(NewBool(true), "true", t)
-	valTest_MarshalHayson(NewBool(false), "false", t)
+	valTest_RoundTrip(NewBool(true), &Bool{}, t)
 }

@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"strconv"
-	"strings"
 )
 
 // Coord models a geographic coordinate as latitude and longitude
@@ -43,49 +41,34 @@ func (coord Coord) ToZinc() string {
 	return result
 }
 
-// MarshalJSON representes the object as: "c:<lat>,<lng>"
+// MarshalJSON represents the object as: {"_kind":"coord","lat":<lat>,"lng":<lng>}
 func (coord Coord) MarshalJSON() ([]byte, error) {
-	result := "c:" + fmt.Sprintf("%g", coord.lat) + "," + fmt.Sprintf("%g", coord.lng)
-	return json.Marshal(result)
+	return json.Marshal(struct {
+		Kind string  `json:"_kind"`
+		Lat  float64 `json:"lat"`
+		Lng  float64 `json:"lng"`
+	}{"coord", coord.lat, coord.lng})
 }
 
-// UnmarshalJSON interprets the json value: "c:<lat>,<lng>"
+// UnmarshalJSON decodes the Haystack JSON representation of a Coord.
 func (coord *Coord) UnmarshalJSON(buf []byte) error {
-	var jsonStr string
-	err := json.Unmarshal(buf, &jsonStr)
-	if err != nil {
+	val, err := unmarshalVal(buf)
+	if err != nil || val == nil {
 		return err
 	}
-
-	newCoord, newErr := coordFromJSON(jsonStr)
-	*coord = newCoord
-	return newErr
+	typed, ok := val.(Coord)
+	if !ok {
+		return typeError("Coord", val)
+	}
+	*coord = typed
+	return nil
 }
 
-func coordFromJSON(jsonStr string) (Coord, error) {
-	if !strings.HasPrefix(jsonStr, "c:") {
-		return Coord{}, errors.New("value does not begin with 'c:'")
-	}
-	coordSplit := strings.Split(jsonStr[2:], ",")
-
-	lat, latErr := strconv.ParseFloat(coordSplit[0], 64)
-	if latErr != nil {
-		return Coord{}, latErr
-	}
-	lng, lngErr := strconv.ParseFloat(coordSplit[1], 64)
-	if lngErr != nil {
-		return Coord{}, lngErr
+func coordFromJSON(obj map[string]interface{}) (Coord, error) {
+	lat, latOk := obj["lat"].(float64)
+	lng, lngOk := obj["lng"].(float64)
+	if !latOk || !lngOk {
+		return Coord{}, errors.New("coord requires numeric 'lat' and 'lng'")
 	}
 	return NewCoord(lat, lng), nil
-}
-
-// MarshalHayson representes the object as: "{\"_kind\":\"coord\",\"lat\":<lat>,\"lng\":<lng>}"
-func (coord Coord) MarshalHayson() ([]byte, error) {
-	builder := new(strings.Builder)
-	builder.WriteString("{\"_kind\":\"coord\",\"lat\":")
-	builder.WriteString(fmt.Sprintf("%g", coord.lat))
-	builder.WriteString(",\"lng\":")
-	builder.WriteString(fmt.Sprintf("%g", coord.lng))
-	builder.WriteString("}")
-	return []byte(builder.String()), nil
 }

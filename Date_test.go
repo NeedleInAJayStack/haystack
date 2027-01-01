@@ -1,7 +1,6 @@
 package haystack
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -43,15 +42,9 @@ func TestDate_ToZinc(t *testing.T) {
 }
 
 func TestDate_MarshalJSON(t *testing.T) {
-	valTest_MarshalJSON(NewDate(2020, 8, 17), "\"d:2020-08-17\"", t)
+	valTest_MarshalJSON(NewDate(2020, 8, 17), "{\"_kind\":\"date\",\"val\":\"2020-08-17\"}", t)
 }
 
 func TestDate_UnmarshalJSON(t *testing.T) {
-	var date Date
-	json.Unmarshal([]byte("\"d:2020-08-17\""), &date)
-	assert.Equal(t, date, NewDate(2020, 8, 17))
-}
-
-func TestDate_MarshalHayson(t *testing.T) {
-	valTest_MarshalHayson(NewDate(2020, 8, 17), "{\"_kind\":\"date\",\"val\":\"2020-08-17\"}", t)
+	valTest_RoundTrip(NewDate(2020, 8, 17), &Date{}, t)
 }

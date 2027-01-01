@@ -60,32 +60,9 @@ func TestDateTime_MarshalJSON(t *testing.T) {
 	losAngelesLoc, _ := time.LoadLocation("America/Los_Angeles")
 	taipeiLoc, _ := time.LoadLocation("Asia/Taipei")
 
-	valTest_MarshalJSON(NewDateTimeFromGo(time.Date(2020, time.August, 17, 23, 7, 10, 0, time.UTC)), "\"t:2020-08-17T23:07:10Z UTC\"", t)
-	valTest_MarshalJSON(NewDateTimeFromGo(time.Date(2020, time.August, 17, 23, 7, 10, 0, losAngelesLoc)), "\"t:2020-08-17T23:07:10-07:00 Los_Angeles\"", t)
-	valTest_MarshalJSON(NewDateTimeFromGo(time.Date(2020, time.August, 17, 23, 7, 10, 0, taipeiLoc)), "\"t:2020-08-17T23:07:10+08:00 Taipei\"", t)
-}
-
-func TestDateTime_UnmarshalJSON(t *testing.T) {
-	var utc DateTime
-	json.Unmarshal([]byte("\"t:2020-08-17T23:07:10Z UTC\""), &utc)
-	assert.Equal(t, utc.ToZinc(), "2020-08-17T23:07:10Z UTC")
-
-	var la DateTime
-	json.Unmarshal([]byte("\"t:2020-08-17T23:07:10-07:00 Los_Angeles\""), &la)
-	assert.Equal(t, la.ToZinc(), "2020-08-17T23:07:10-07:00 Los_Angeles")
-
-	var taipei DateTime
-	json.Unmarshal([]byte("\"t:2020-08-17T23:07:10+08:00 Taipei\""), &taipei)
-	assert.Equal(t, taipei.ToZinc(), "2020-08-17T23:07:10+08:00 Taipei")
-}
-
-func TestDateTime_MarshalHayson(t *testing.T) {
-	losAngelesLoc, _ := time.LoadLocation("America/Los_Angeles")
-	taipeiLoc, _ := time.LoadLocation("Asia/Taipei")
-
-	valTest_MarshalHayson(NewDateTimeFromGo(time.Date(2020, time.August, 17, 23, 7, 10, 0, time.UTC)), "{\"_kind\":\"dateTime\",\"val\":\"2020-08-17T23:07:10Z\",\"tz\":\"UTC\"}", t)
-	valTest_MarshalHayson(NewDateTimeFromGo(time.Date(2020, time.August, 17, 23, 7, 10, 0, losAngelesLoc)), "{\"_kind\":\"dateTime\",\"val\":\"2020-08-17T23:07:10-07:00\",\"tz\":\"Los_Angeles\"}", t)
-	valTest_MarshalHayson(NewDateTimeFromGo(time.Date(2020, time.August, 17, 23, 7, 10, 0, taipeiLoc)), "{\"_kind\":\"dateTime\",\"val\":\"2020-08-17T23:07:10+08:00\",\"tz\":\"Taipei\"}", t)
+	valTest_MarshalJSON(NewDateTimeFromGo(time.Date(2020, time.August, 17, 23, 7, 10, 0, time.UTC)), "{\"_kind\":\"dateTime\",\"val\":\"2020-08-17T23:07:10Z\",\"tz\":\"UTC\"}", t)
+	valTest_MarshalJSON(NewDateTimeFromGo(time.Date(2020, time.August, 17, 23, 7, 10, 0, losAngelesLoc)), "{\"_kind\":\"dateTime\",\"val\":\"2020-08-17T23:07:10-07:00\",\"tz\":\"Los_Angeles\"}", t)
+	valTest_MarshalJSON(NewDateTimeFromGo(time.Date(2020, time.August, 17, 23, 7, 10, 0, taipeiLoc)), "{\"_kind\":\"dateTime\",\"val\":\"2020-08-17T23:07:10+08:00\",\"tz\":\"Taipei\"}", t)
 }
 
 func TestDateTime_ToGo(t *testing.T) {
@@ -129,4 +106,25 @@ func valTest_ToAxon(val DateTime, expected string, t *testing.T) {
 	if actual != expected {
 		t.Error(actual + " != " + expected)
 	}
+}
+
+func TestDateTime_UnmarshalJSON(t *testing.T) {
+	for _, zinc := range []string{
+		"2020-08-17T23:07:10Z UTC",
+		"2020-08-17T23:07:10-07:00 Los_Angeles",
+		"2020-08-17T23:07:10+08:00 Taipei",
+	} {
+		expected, err := NewDateTimeFromString(zinc)
+		assert.NoError(t, err)
+		bytes, err := json.Marshal(expected)
+		assert.NoError(t, err)
+
+		var actual DateTime
+		assert.NoError(t, json.Unmarshal(bytes, &actual))
+		assert.Equal(t, zinc, actual.ToZinc())
+	}
+
+	var noTz DateTime
+	assert.NoError(t, json.Unmarshal([]byte(`{"_kind":"dateTime","val":"2021-03-22T17:56:05.411Z"}`), &noTz))
+	assert.Equal(t, "2021-03-22T17:56:05.411Z UTC", noTz.ToZinc())
 }

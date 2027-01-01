@@ -96,133 +96,88 @@ func (grid Grid) RowAt(index int) Row {
 	return grid.rows[index]
 }
 
-// MarshalJSON represents the object in a special JSON object format. See https://project-haystack.org/doc/Json#grid
+// MarshalJSON represents the object as: {"_kind":"grid","meta":<meta>,"cols":[<col>...],"rows":[<row>...]}
 func (grid Grid) MarshalJSON() ([]byte, error) {
-	buf := strings.Builder{}
-
-	buf.WriteString("{\"meta\":")
-	newMeta := grid.meta.Set("ver", NewStr("3.0")) // Add in version
-	metaJSON, metaErr := json.Marshal(newMeta)
-	if metaErr != nil {
-		return []byte{}, metaErr
+	cols := grid.cols
+	if cols == nil {
+		cols = []Col{}
 	}
-	buf.Write(metaJSON)
-
-	buf.WriteString(",\"cols\":")
-	colsJSON, colsErr := json.Marshal(grid.cols)
-	if colsErr != nil {
-		return []byte{}, colsErr
+	rows := grid.rows
+	if rows == nil {
+		rows = []Row{}
 	}
-	buf.Write(colsJSON)
-
-	buf.WriteString(",\"rows\":")
-	rowsJSON, rowsErr := json.Marshal(grid.rows)
-	if rowsErr != nil {
-		return []byte{}, rowsErr
-	}
-	buf.Write(rowsJSON)
-
-	buf.WriteString("}")
-
-	return []byte(buf.String()), nil
-
-	// We can just marshal the struct here because of the struct type handling of json.Marshal along with the fact
-	// that all fields of this struct are haystack standard and all the nested objects have a MarshalJSON method.
-	// return json.Marshal(jsonGrid)
+	return json.Marshal(struct {
+		Kind string `json:"_kind"`
+		Meta Dict   `json:"meta"`
+		Cols []Col  `json:"cols"`
+		Rows []Row  `json:"rows"`
+	}{"grid", grid.meta.Set("ver", NewStr("3.0")), cols, rows})
 }
 
-// UnmarshalJSON interprets the special JSON object format. See https://project-haystack.org/doc/Json#grid
+// UnmarshalJSON decodes the Haystack JSON representation of a Grid.
 func (grid *Grid) UnmarshalJSON(buf []byte) error {
-	var jsonMap map[string]interface{}
-	err := json.Unmarshal(buf, &jsonMap)
-	if err != nil {
+	val, err := unmarshalVal(buf)
+	if err != nil || val == nil {
 		return err
 	}
-
-	newGrid, newErr := gridFromJSON(jsonMap)
-	*grid = newGrid
-	return newErr
+	typed, ok := val.(Grid)
+	if !ok {
+		return typeError("Grid", val)
+	}
+	*grid = typed
+	return nil
 }
 
-func gridFromJSON(jsonMap map[string]interface{}) (Grid, error) {
+func gridFromJSON(obj map[string]interface{}) (Grid, error) {
+	meta, metaOk := obj["meta"].(map[string]interface{})
+	cols, colsOk := obj["cols"].([]interface{})
+	rows, rowsOk := obj["rows"].([]interface{})
+	if !metaOk || !colsOk || !rowsOk {
+		return EmptyGrid(), errors.New("grid requires a 'meta' object and 'cols' and 'rows' arrays")
+	}
+
 	gb := NewGridBuilder()
 
-	if jsonMap["meta"] == nil || jsonMap["cols"] == nil || jsonMap["rows"] == nil {
-		return EmptyGrid(), errors.New("object does not contain keys: meta, cols, or rows")
+	metaDict, err := dictFromJSON(meta)
+	if err != nil {
+		return EmptyGrid(), err
 	}
+	delete(metaDict.items, "ver")
+	gb.AddMetaDict(metaDict)
 
-	metaMap := jsonMap["meta"].(map[string]interface{})
-	delete(metaMap, "ver")
-	meta, metaErr := dictFromJSON(metaMap)
-	if metaErr != nil {
-		return EmptyGrid(), metaErr
-	}
-	gb.AddMetaDict(meta)
-
-	for _, jsonCol := range jsonMap["cols"].([]interface{}) {
-		jsonColMap := jsonCol.(map[string]interface{})
-
-		name := jsonColMap["name"].(string)
-		delete(jsonColMap, "name")
-		colMeta, colMetaErr := dictFromJSON(jsonColMap)
-		if colMetaErr != nil {
-			return EmptyGrid(), colMetaErr
+	for _, jsonCol := range cols {
+		col, ok := jsonCol.(map[string]interface{})
+		if !ok {
+			return EmptyGrid(), errors.New("grid column must be an object")
 		}
-		gb.AddColDict(name, colMeta)
+		name, err := stringField(col, "name")
+		if err != nil {
+			return EmptyGrid(), err
+		}
+		colMeta, ok := col["meta"].(map[string]interface{})
+		if !ok && col["meta"] != nil {
+			return EmptyGrid(), errors.New("grid column 'meta' must be an object")
+		}
+		colDict, err := dictFromJSON(colMeta)
+		if err != nil {
+			return EmptyGrid(), err
+		}
+		gb.AddColDict(name, colDict)
 	}
 
-	for _, jsonRow := range jsonMap["rows"].([]interface{}) {
-		jsonRowMap := jsonRow.(map[string]interface{})
-		row, rowErr := dictFromJSON(jsonRowMap)
-		if rowErr != nil {
-			return EmptyGrid(), rowErr
+	for _, jsonRow := range rows {
+		row, ok := jsonRow.(map[string]interface{})
+		if !ok {
+			return EmptyGrid(), errors.New("grid row must be an object")
 		}
-		gb.AddRowDict(row)
+		rowDict, err := dictFromJSON(row)
+		if err != nil {
+			return EmptyGrid(), err
+		}
+		gb.AddRowDict(rowDict)
 	}
 
 	return gb.ToGrid(), nil
-}
-
-// MarshalHayson represents the object in a special JSON object format. See https://bitbucket.org/finproducts/hayson/src/master/spec.md
-func (grid Grid) MarshalHayson() ([]byte, error) {
-	buf := strings.Builder{}
-
-	buf.WriteString("{\"_kind\":\"grid\",\"meta\":")
-	newMeta := grid.meta.Set("ver", NewStr("3.0")) // Add in version
-	metaBytes, metaErr := newMeta.MarshalHayson()
-	if metaErr != nil {
-		return []byte{}, metaErr
-	}
-	buf.Write(metaBytes)
-
-	buf.WriteString(",\"cols\":[")
-	for idx, col := range grid.cols {
-		if idx != 0 {
-			buf.WriteString(",")
-		}
-		colHayson, colErr := col.MarshalHayson()
-		if colErr != nil {
-			return []byte{}, colErr
-		}
-		buf.Write(colHayson)
-	}
-	buf.WriteString("]")
-
-	buf.WriteString(",\"rows\":[")
-	for idx, row := range grid.rows {
-		if idx != 0 {
-			buf.WriteString(",")
-		}
-		rowHayson, rowErr := row.MarshalHayson()
-		if rowErr != nil {
-			return []byte{}, rowErr
-		}
-		buf.Write(rowHayson)
-	}
-	buf.WriteString("]")
-	buf.WriteString("}")
-
-	return []byte(buf.String()), nil
 }
 
 // ToZinc representes the object as:
@@ -304,18 +259,16 @@ func (col Col) Meta() Dict {
 	return col.meta
 }
 
-// MarshalJSON represents the object in JSON object format with a required name field and the column metadata:
-// "{"name":"<name>", "<field1>":<val1> ...}"
+// MarshalJSON represents the object as: {"name":<name>,["meta":<meta>]}
 func (col Col) MarshalJSON() ([]byte, error) {
-	newMeta := col.meta.Set("name", NewStr(col.name))
-	return newMeta.MarshalJSON()
-}
-
-// MarshalHayson represents the object in JSON object format with a required name field and the column metadata:
-// "{"name":"<name>", "<field1>":<val1> ...}"
-func (col Col) MarshalHayson() ([]byte, error) {
-	newMeta := col.meta.Set("name", NewStr(col.name))
-	return newMeta.MarshalHayson()
+	var meta *Dict
+	if !col.meta.IsEmpty() {
+		meta = &col.meta
+	}
+	return json.Marshal(struct {
+		Name string `json:"name"`
+		Meta *Dict  `json:"meta,omitempty"`
+	}{col.name, meta})
 }
 
 // WriteZincTo appends the Writer with the Col representation: <name> <meta>
@@ -346,12 +299,6 @@ func (row Row) ToDict() Dict {
 func (row Row) MarshalJSON() ([]byte, error) {
 	// Use Dict.MarshalJSON to enforce alphabetical order for easier testing.
 	return row.ToDict().MarshalJSON()
-}
-
-// MarshalHayson represents the object in JSON object format: "{"<name1>":<val1>, "<name2>":<val2> ...}"
-func (row Row) MarshalHayson() ([]byte, error) {
-	// Use Dict.MarshalHayson to enforce alphabetical order for easier testing.
-	return row.ToDict().MarshalHayson()
 }
 
 // WriteZincTo appends the Writer with the Row representation: <val1>, <val2>, ... Cols sets ordering

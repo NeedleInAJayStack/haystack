@@ -40,8 +40,3 @@ func (id *Id) UnmarshalJSON(buf []byte) error {
 
 	return nil
 }
-
-// MarshalHayson representes the object as: "<val>"
-func (id Id) MarshalHayson() ([]byte, error) {
-	return json.Marshal(id.val)
-}

@@ -73,59 +73,55 @@ func (dict Dict) IsEmpty() bool {
 	return len(dict.items) == 0
 }
 
-// MarshalJSON represents the object in JSON object format: "{"<name1>":<val1>, "<name2>":<val2> ...}"
+// MarshalJSON represents the object as: "{"<name1>":<val1>, "<name2>":<val2> ...}" with the names in alphabetical order.
 func (dict Dict) MarshalJSON() ([]byte, error) {
+	if dict.items == nil {
+		return []byte("{}"), nil
+	}
 	return json.Marshal(dict.items)
 }
 
-// UnmarshalJSON interprets the json object format: "{"<name1>":<val1>, "<name2>":<val2> ...}"
+// UnmarshalJSON decodes the Haystack JSON representation of a Dict.
 func (dict *Dict) UnmarshalJSON(buf []byte) error {
-	var jsonMap map[string]interface{}
-	err := json.Unmarshal(buf, &jsonMap)
-	if err != nil {
+	val, err := unmarshalVal(buf)
+	if err != nil || val == nil {
 		return err
 	}
-
-	newDict, newErr := dictFromJSON(jsonMap)
-	*dict = newDict
-	return newErr
+	typed, ok := val.(Dict)
+	if !ok {
+		return typeError("Dict", val)
+	}
+	*dict = typed
+	return nil
 }
 
+// dictFromJSON ignores keys that are not valid tag names, including "_kind".
 func dictFromJSON(jsonMap map[string]interface{}) (Dict, error) {
 	items := map[string]Val{}
-	for jsonKey, jsonVal := range jsonMap {
-		val, err := ValFromJSON(jsonVal)
+	for name, jsonVal := range jsonMap {
+		if !isTagName(name) {
+			continue
+		}
+		val, err := valFromJSON(jsonVal)
 		if err != nil {
 			return EmptyDict(), err
 		}
-		items[jsonKey] = val
+		items[name] = val
 	}
 
 	return NewDict(items), nil
 }
 
-// MarshalHayson represents the object in JSON object format: "{"_kind":"dict", "<name1>":<val1>, "<name2>":<val2> ...}"
-// The optional "_kind" is always included.
-func (dict Dict) MarshalHayson() ([]byte, error) {
-	builder := new(strings.Builder)
-	builder.WriteString("{\"_kind\":\"dict\"")
-
-	names := dict.Names()
-	sort.Strings(names)
-	for _, name := range names {
-		builder.WriteString(",\"")
-		builder.WriteString(name)
-		builder.WriteString("\":")
-
-		val := dict.items[name]
-		valHayson, valErr := val.MarshalHayson()
-		if valErr != nil {
-			return []byte{}, valErr
-		}
-		builder.Write(valHayson)
+func isTagName(name string) bool {
+	if name == "" || name[0] < 'a' || name[0] > 'z' {
+		return false
 	}
-	builder.WriteString("}")
-	return []byte(builder.String()), nil
+	for _, char := range name {
+		if !('a' <= char && char <= 'z' || 'A' <= char && char <= 'Z' || '0' <= char && char <= '9' || char == '_') {
+			return false
+		}
+	}
+	return true
 }
 
 // ToZinc representes the object as: "{<name1>:<val1> <name2>:<val2> ...}" with the names in alphabetical order.

@@ -26,28 +26,32 @@ func (list List) Size() int {
 	return len(list.vals)
 }
 
-// MarshalJSON represents the object in JSON array format: "[<val1>, <val2>, ...]"
+// MarshalJSON represents the object as: "[<val1>, <val2>, ...]"
 func (list List) MarshalJSON() ([]byte, error) {
+	if list.vals == nil {
+		return []byte("[]"), nil
+	}
 	return json.Marshal(list.vals)
 }
 
-// UnmarshalJSON interprets the JSON array format: "[<val1>, <val2>, ...]"
+// UnmarshalJSON decodes the Haystack JSON representation of a List.
 func (list *List) UnmarshalJSON(buf []byte) error {
-	var jsonList []interface{}
-	err := json.Unmarshal(buf, &jsonList)
-	if err != nil {
+	val, err := unmarshalVal(buf)
+	if err != nil || val == nil {
 		return err
 	}
-
-	newList, newErr := listFromJSON(jsonList)
-	*list = newList
-	return newErr
+	typed, ok := val.(List)
+	if !ok {
+		return typeError("List", val)
+	}
+	*list = typed
+	return nil
 }
 
 func listFromJSON(jsonList []interface{}) (List, error) {
 	items := []Val{}
 	for _, jsonVal := range jsonList {
-		val, err := ValFromJSON(jsonVal)
+		val, err := valFromJSON(jsonVal)
 		if err != nil {
 			return List{}, err
 		}
@@ -55,24 +59,6 @@ func listFromJSON(jsonList []interface{}) (List, error) {
 	}
 
 	return NewList(items), nil
-}
-
-// MarshalHayson represents the object in JSON array format: "[<val1>, <val2>, ...]"
-func (list List) MarshalHayson() ([]byte, error) {
-	builder := new(strings.Builder)
-	builder.WriteString("[")
-	for idx, val := range list.vals {
-		if idx != 0 {
-			builder.WriteString(",")
-		}
-		valHayson, valErr := val.MarshalHayson()
-		if valErr != nil {
-			return []byte{}, valErr
-		}
-		builder.Write(valHayson)
-	}
-	builder.WriteString("]")
-	return []byte(builder.String()), nil
 }
 
 // ToZinc representes the object as: "[<val1>, <val2>, ...]"

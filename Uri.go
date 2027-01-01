@@ -2,8 +2,6 @@ package haystack
 
 import (
 	"bufio"
-	"encoding/json"
-	"errors"
 	"strings"
 )
 
@@ -22,36 +20,28 @@ func (uri Uri) String() string {
 	return uri.val
 }
 
-// MarshalJSON representes the object as: "u:<val>"
+// MarshalJSON represents the object as: {"_kind":"uri","val":<val>}
 func (uri Uri) MarshalJSON() ([]byte, error) {
-	return json.Marshal("u:" + uri.val)
+	return marshalKindVal("uri", uri.val)
 }
 
-// UnmarshalJSON interprets the json value: "u:<val>"
+// UnmarshalJSON decodes the Haystack JSON representation of a Uri.
 func (uri *Uri) UnmarshalJSON(buf []byte) error {
-	var jsonStr string
-	err := json.Unmarshal(buf, &jsonStr)
-	if err != nil {
+	val, err := unmarshalVal(buf)
+	if err != nil || val == nil {
 		return err
 	}
-
-	newUri, newErr := uriFromJSON(jsonStr)
-	*uri = newUri
-	return newErr
-}
-
-func uriFromJSON(jsonStr string) (Uri, error) {
-	if !strings.HasPrefix(jsonStr, "u:") {
-		return Uri{}, errors.New("value does not begin with 'u:'")
+	typed, ok := val.(Uri)
+	if !ok {
+		return typeError("Uri", val)
 	}
-	val := jsonStr[2:]
-
-	return NewUri(val), nil
+	*uri = typed
+	return nil
 }
 
-// MarshalHayson representes the object as: "{\"_kind\":\"uri\",\"val\":\"<val>\"}"
-func (uri Uri) MarshalHayson() ([]byte, error) {
-	return []byte("{\"_kind\":\"uri\",\"val\":\"" + uri.val + "\"}"), nil
+func uriFromJSON(obj map[string]interface{}) (Uri, error) {
+	val, err := stringField(obj, "val")
+	return NewUri(val), err
 }
 
 // ToZinc representes the object as: "`<val>`" with escaped backticks

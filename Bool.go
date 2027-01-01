@@ -27,27 +27,21 @@ func (b Bool) ToZinc() string {
 	return "F"
 }
 
-// MarshalJSON representes the object as: "true" or "false"
+// MarshalJSON represents the object as: "true" or "false"
 func (b Bool) MarshalJSON() ([]byte, error) {
 	return json.Marshal(b.ToBool())
 }
 
-// UnmarshalJSON interprets the json value: "true" or "false"
+// UnmarshalJSON decodes the Haystack JSON representation of a Bool.
 func (b *Bool) UnmarshalJSON(buf []byte) error {
-	var jsonBool bool
-	err := json.Unmarshal(buf, &jsonBool)
-	if err != nil {
+	val, err := unmarshalVal(buf)
+	if err != nil || val == nil {
 		return err
 	}
-	*b = Bool{val: jsonBool}
+	typed, ok := val.(Bool)
+	if !ok {
+		return typeError("Bool", val)
+	}
+	*b = typed
 	return nil
-}
-
-func boolFromJSON(jsonBool bool) (*Bool, error) {
-	return &Bool{val: jsonBool}, nil
-}
-
-// MarshalHayson is the same as MarshalJSON
-func (b Bool) MarshalHayson() ([]byte, error) {
-	return json.Marshal(b.ToBool())
 }

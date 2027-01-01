@@ -1,7 +1,6 @@
 package haystack
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -27,6 +26,9 @@ func NewDate(year int, month int, day int) Date {
 // NewDateFromIso creates a Date object from a string in the format: "YYYY-MM-DD"
 func NewDateFromIso(str string) (Date, error) {
 	parts := strings.Split(str, "-")
+	if len(parts) != 3 {
+		return Date{}, errors.New("date must be formatted as YYYY-MM-DD: " + str)
+	}
 
 	year, yearErr := strconv.Atoi(parts[0])
 	if yearErr != nil {
@@ -64,42 +66,32 @@ func (date Date) ToZinc() string {
 	return date.toIso()
 }
 
-// MarshalJSON representes the object as: "d:YYYY-MM-DD"
+// MarshalJSON represents the object as: {"_kind":"date","val":"YYYY-MM-DD"}
 func (date Date) MarshalJSON() ([]byte, error) {
-	return json.Marshal("d:" + date.toIso())
+	return marshalKindVal("date", date.toIso())
 }
 
-// UnmarshalJSON interprets the json value: "d:YYYY-MM-DD"
+// UnmarshalJSON decodes the Haystack JSON representation of a Date.
 func (date *Date) UnmarshalJSON(buf []byte) error {
-	var jsonStr string
-	err := json.Unmarshal(buf, &jsonStr)
-	if err != nil {
+	val, err := unmarshalVal(buf)
+	if err != nil || val == nil {
 		return err
 	}
-
-	newDate, newErr := dateFromJSON(jsonStr)
-	*date = newDate
-	return newErr
-}
-
-func dateFromJSON(jsonStr string) (Date, error) {
-	if !strings.HasPrefix(jsonStr, "d:") {
-		return Date{}, errors.New("value does not begin with 'd:'")
+	typed, ok := val.(Date)
+	if !ok {
+		return typeError("Date", val)
 	}
-	dateStr := jsonStr[2:]
+	*date = typed
+	return nil
+}
 
-	parseDate, parseErr := NewDateFromIso(dateStr)
-	if parseErr != nil {
-		return Date{}, parseErr
+func dateFromJSON(obj map[string]interface{}) (Date, error) {
+	val, err := stringField(obj, "val")
+	if err != nil {
+		return Date{}, err
 	}
-	return parseDate, nil
+	return NewDateFromIso(val)
 }
-
-// MarshalHayson representes the object as: "{\"_kind\":\"date\",\"val\":\"YYYY-MM-DD\""}"
-func (date Date) MarshalHayson() ([]byte, error) {
-	return []byte("{\"_kind\":\"date\",\"val\":\"" + date.toIso() + "\"}"), nil
-}
-
 func (date Date) toIso() string {
 	result := ""
 	result = result + fmt.Sprintf("%d", date.year) + "-"

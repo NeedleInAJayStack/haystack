@@ -16,39 +16,19 @@ func TestNumber_ToZinc(t *testing.T) {
 }
 
 func TestNumber_MarshalJSON(t *testing.T) {
-	valTest_MarshalJSON(NewNumber(100.457, ""), "\"n:100.457\"", t)
-	valTest_MarshalJSON(NewNumber(100.457, "kWh"), "\"n:100.457 kWh\"", t)
-	valTest_MarshalJSON(Inf(), "\"n:INF\"", t)
-	valTest_MarshalJSON(NegInf(), "\"n:-INF\"", t)
-	valTest_MarshalJSON(NaN(), "\"n:NaN\"", t)
+	valTest_MarshalJSON(NewNumber(100.457, ""), "100.457", t)
+	valTest_MarshalJSON(NewNumber(100.457, "kWh"), "{\"_kind\":\"number\",\"val\":100.457,\"unit\":\"kWh\"}", t)
+	valTest_MarshalJSON(Inf(), "{\"_kind\":\"number\",\"val\":\"INF\"}", t)
+	valTest_MarshalJSON(NegInf(), "{\"_kind\":\"number\",\"val\":\"-INF\"}", t)
+	valTest_MarshalJSON(NaN(), "{\"_kind\":\"number\",\"val\":\"NaN\"}", t)
 }
 
 func TestNumber_UnmarshalJSON(t *testing.T) {
-	var number Number
-	json.Unmarshal([]byte("\"n:100.457\""), &number)
-	assert.Equal(t, number, NewNumber(100.457, ""))
-
-	var numberUnit Number
-	json.Unmarshal([]byte("\"n:100.457 kWh\""), &numberUnit)
-	assert.Equal(t, numberUnit, NewNumber(100.457, "kWh"))
-
-	var inf Number
-	json.Unmarshal([]byte("\"n:INF\""), &inf)
-	assert.Equal(t, inf, Inf())
-
-	var negInf Number
-	json.Unmarshal([]byte("\"n:-INF\""), &negInf)
-	assert.Equal(t, negInf, NegInf())
+	for _, number := range []Number{NewNumber(100.457, ""), NewNumber(100.457, "kWh"), Inf(), NegInf()} {
+		valTest_RoundTrip(number, &Number{}, t)
+	}
 
 	var nan Number
-	json.Unmarshal([]byte("\"n:NaN\""), &nan)
-	assert.Equal(t, nan.ToZinc(), "NaN")
-}
-
-func TestNumber_MarshalHayson(t *testing.T) {
-	valTest_MarshalHayson(NewNumber(100.457, ""), "{\"_kind\":\"number\",\"val\":100.457}", t)
-	valTest_MarshalHayson(NewNumber(100.457, "kWh"), "{\"_kind\":\"number\",\"val\":100.457,\"unit\":\"kWh\"}", t)
-	valTest_MarshalHayson(Inf(), "{\"_kind\":\"number\",\"val\":\"INF\"}", t)
-	valTest_MarshalHayson(NegInf(), "{\"_kind\":\"number\",\"val\":\"-INF\"}", t)
-	valTest_MarshalHayson(NaN(), "{\"_kind\":\"number\",\"val\":\"NaN\"}", t)
+	assert.NoError(t, json.Unmarshal([]byte(`{"_kind":"number","val":"NaN"}`), &nan))
+	assert.Equal(t, "NaN", nan.ToZinc())
 }

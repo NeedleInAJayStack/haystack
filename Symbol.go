@@ -2,8 +2,6 @@ package haystack
 
 import (
 	"bufio"
-	"encoding/json"
-	"errors"
 	"strings"
 )
 
@@ -22,40 +20,28 @@ func (symbol Symbol) String() string {
 	return symbol.val
 }
 
-// MarshalJSON representes the object as "y:<val>"
+// MarshalJSON represents the object as: {"_kind":"symbol","val":<val>}
 func (symbol Symbol) MarshalJSON() ([]byte, error) {
-	return json.Marshal("y:" + symbol.val)
+	return marshalKindVal("symbol", symbol.val)
 }
 
-// UnmarshalJSON interprets the json value: "y:<val>"
+// UnmarshalJSON decodes the Haystack JSON representation of a Symbol.
 func (symbol *Symbol) UnmarshalJSON(buf []byte) error {
-	var jsonStr string
-	err := json.Unmarshal(buf, &jsonStr)
-	if err != nil {
+	val, err := unmarshalVal(buf)
+	if err != nil || val == nil {
 		return err
 	}
-
-	newSymbol, newErr := symbolFromJSON(jsonStr)
-	*symbol = newSymbol
-	return newErr
-}
-
-func symbolFromJSON(jsonStr string) (Symbol, error) {
-	if !strings.HasPrefix(jsonStr, "y:") {
-		return Symbol{}, errors.New("value does not begin with 'y:'")
+	typed, ok := val.(Symbol)
+	if !ok {
+		return typeError("Symbol", val)
 	}
-	val := jsonStr[2:]
-
-	return NewSymbol(val), nil
+	*symbol = typed
+	return nil
 }
 
-// MarshalHayson representes the object as "{\"_kind\":\"symbol\",\"val\":\"<val>\"}"
-func (symbol Symbol) MarshalHayson() ([]byte, error) {
-	builder := new(strings.Builder)
-	builder.WriteString("{\"_kind\":\"symbol\",\"val\":\"")
-	builder.WriteString(symbol.val)
-	builder.WriteString("\"}")
-	return []byte(builder.String()), nil
+func symbolFromJSON(obj map[string]interface{}) (Symbol, error) {
+	val, err := stringField(obj, "val")
+	return NewSymbol(val), err
 }
 
 // ToZinc represents the symbol with a prefix `^`

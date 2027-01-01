@@ -141,22 +141,12 @@ func TestDict_MarshalJSON(t *testing.T) {
 			"area": NewNumber(35000.0, "ft²"),
 		},
 	)
-	valTest_MarshalJSON(dict, "{\"area\":\"n:35000 ft²\",\"dis\":\"Building\",\"site\":\"m:\"}", t)
+	valTest_MarshalJSON(dict, "{\"area\":{\"_kind\":\"number\",\"val\":35000,\"unit\":\"ft²\"},\"dis\":\"Building\",\"site\":{\"_kind\":\"marker\"}}", t)
 }
 
 func TestDict_UnmarshalJSON(t *testing.T) {
 	var dict Dict
-	json.Unmarshal([]byte("{\"area\":\"n:35000 ft²\",\"dis\":\"Building\",\"site\":\"m:\"}"), &dict)
-	assert.Equal(t, dict.ToZinc(), "{area:35000ft² dis:\"Building\" site}")
-}
-
-func TestDict_MarshalHayson(t *testing.T) {
-	dict := NewDict(
-		map[string]Val{
-			"dis":  NewStr("Building"),
-			"site": NewMarker(),
-			"area": NewNumber(35000.0, "ft²"),
-		},
-	)
-	valTest_MarshalHayson(dict, "{\"_kind\":\"dict\",\"area\":{\"_kind\":\"number\",\"val\":35000,\"unit\":\"ft²\"},\"dis\":\"Building\",\"site\":{\"_kind\":\"marker\"}}", t)
+	input := `{"_kind":"dict","area":{"_kind":"number","val":35000,"unit":"ft²"},"dis":"Building","site":{"_kind":"marker"},"Ignore":"me"}`
+	assert.NoError(t, json.Unmarshal([]byte(input), &dict))
+	assert.Equal(t, "{area:35000ft² dis:\"Building\" site}", dict.ToZinc())
 }

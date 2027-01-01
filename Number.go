@@ -5,8 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"strconv"
-	"strings"
 )
 
 // Number wraps a 64-bit floating point number and unit name.
@@ -35,28 +33,6 @@ func NaN() Number {
 	return NewNumber(math.NaN(), "")
 }
 
-// newNumberFromStr creates a new number from a string. The string representation must have a space between the number and unit
-func newNumberFromStr(str string) (Number, error) {
-	if str == "INF" {
-		return Inf(), nil
-	} else if str == "-INF" {
-		return NegInf(), nil
-	} else if str == "NaN" {
-		return NaN(), nil
-	} else {
-		numberSplit := strings.Split(str, " ")
-		val, valErr := strconv.ParseFloat(numberSplit[0], 64)
-		if valErr != nil {
-			return NewNumber(0.0, ""), valErr
-		}
-		unit := ""
-		if len(numberSplit) > 1 {
-			unit = numberSplit[1]
-		}
-		return NewNumber(val, unit), nil
-	}
-}
-
 // Float returns the numerical value
 func (number Number) Float() float64 {
 	return number.val
@@ -72,56 +48,59 @@ func (number Number) ToZinc() string {
 	return number.toStr(false)
 }
 
-// MarshalJSON representes the object as: "n:<val> [unit]"
+// MarshalJSON represents unitless finite numbers as a JSON number, and all others as:
+// {"_kind":"number","val":<val>,["unit":<unit>]}
 func (number Number) MarshalJSON() ([]byte, error) {
-	return json.Marshal("n:" + number.toStr(true))
+	special := math.IsInf(number.val, 0) || math.IsNaN(number.val)
+	if !special && number.unit == "" {
+		return json.Marshal(number.val)
+	}
+
+	var val interface{} = number.val
+	if special {
+		val = number.toStr(false)
+	}
+	return json.Marshal(struct {
+		Kind string      `json:"_kind"`
+		Val  interface{} `json:"val"`
+		Unit string      `json:"unit,omitempty"`
+	}{"number", val, number.unit})
 }
 
-// UnmarshalJSON interprets the json value: "n:<val> [unit]"
+// UnmarshalJSON decodes the Haystack JSON representation of a Number.
 func (number *Number) UnmarshalJSON(buf []byte) error {
-	var jsonStr string
-	err := json.Unmarshal(buf, &jsonStr)
-	if err != nil {
+	val, err := unmarshalVal(buf)
+	if err != nil || val == nil {
 		return err
 	}
-
-	newNumber, newErr := numberFromJSON(jsonStr)
-	*number = newNumber
-	return newErr
+	typed, ok := val.(Number)
+	if !ok {
+		return typeError("Number", val)
+	}
+	*number = typed
+	return nil
 }
 
-func numberFromJSON(jsonStr string) (Number, error) {
-	if !strings.HasPrefix(jsonStr, "n:") {
-		return Number{}, errors.New("value does not begin with 'n:'")
+func numberFromJSON(obj map[string]interface{}) (Number, error) {
+	unit, err := optionalStringField(obj, "unit")
+	if err != nil {
+		return Number{}, err
 	}
-	numberStr := jsonStr[2:]
-
-	return newNumberFromStr(numberStr)
+	switch val := obj["val"].(type) {
+	case float64:
+		return NewNumber(val, unit), nil
+	case string:
+		switch val {
+		case "INF":
+			return NewNumber(math.Inf(1), unit), nil
+		case "-INF":
+			return NewNumber(math.Inf(-1), unit), nil
+		case "NaN":
+			return NewNumber(math.NaN(), unit), nil
+		}
+	}
+	return Number{}, errors.New("number requires a numeric 'val', \"INF\", \"-INF\", or \"NaN\"")
 }
-
-// MarshalHayson representes the object as: "{"_kind":"number","val":<val>,["unit":<unit>]}"
-func (number Number) MarshalHayson() ([]byte, error) {
-	buf := strings.Builder{}
-
-	buf.WriteString("{\"_kind\":\"number\",\"val\":")
-	if math.IsInf(number.val, 1) {
-		buf.WriteString("\"INF\"")
-	} else if math.IsInf(number.val, -1) {
-		buf.WriteString("\"-INF\"")
-	} else if math.IsNaN(number.val) {
-		buf.WriteString("\"NaN\"")
-	} else {
-		buf.WriteString(fmt.Sprintf("%g", number.val))
-	}
-	if number.unit != "" {
-		buf.WriteString(",\"unit\":\"")
-		buf.WriteString(number.unit)
-		buf.WriteString("\"")
-	}
-	buf.WriteString("}")
-	return []byte(buf.String()), nil
-}
-
 func (number Number) toStr(spaceBeforeUnit bool) string {
 	if math.IsInf(number.val, 1) {
 		return "INF"

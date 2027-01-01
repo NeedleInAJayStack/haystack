@@ -1,7 +1,6 @@
 package haystack
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -29,6 +28,9 @@ func NewTime(hour int, min int, sec int, ms int) Time {
 // NewTimeFromIso creates a Time object from a string in the format: "hh:mm:ss[.mmm]"
 func NewTimeFromIso(str string) (Time, error) {
 	parts := strings.Split(str, ":")
+	if len(parts) != 3 {
+		return Time{}, errors.New("time must be formatted as hh:mm:ss[.mmm]: " + str)
+	}
 
 	hour, hourErr := strconv.Atoi(parts[0])
 	if hourErr != nil {
@@ -104,38 +106,32 @@ func (time Time) ToZinc() string {
 	return time.toIso()
 }
 
-// MarshalJSON representes the object as: "h:hh:mm:ss[.mmm]"
+// MarshalJSON represents the object as: {"_kind":"time","val":"hh:mm:ss[.mmm]"}
 func (time Time) MarshalJSON() ([]byte, error) {
-	return json.Marshal("h:" + time.toIso())
+	return marshalKindVal("time", time.toIso())
 }
 
-// UnmarshalJSON interprets the json value: "h:hh:mm:ss[.mmm]"
+// UnmarshalJSON decodes the Haystack JSON representation of a Time.
 func (time *Time) UnmarshalJSON(buf []byte) error {
-	var jsonStr string
-	err := json.Unmarshal(buf, &jsonStr)
-	if err != nil {
+	val, err := unmarshalVal(buf)
+	if err != nil || val == nil {
 		return err
 	}
-
-	newTime, newErr := timeFromJSON(jsonStr)
-	*time = newTime
-	return newErr
-}
-
-func timeFromJSON(jsonStr string) (Time, error) {
-	if !strings.HasPrefix(jsonStr, "h:") {
-		return Time{}, errors.New("value does not begin with 'h:'")
+	typed, ok := val.(Time)
+	if !ok {
+		return typeError("Time", val)
 	}
-	timeStr := jsonStr[2:]
-
-	return NewTimeFromIso(timeStr)
+	*time = typed
+	return nil
 }
 
-// MarshalHayson representes the object as: "{\"_kind\":\"time\",\"val\":\"hh:mm:ss[.mmm]\""}"
-func (time Time) MarshalHayson() ([]byte, error) {
-	return []byte("{\"_kind\":\"time\",\"val\":\"" + time.toIso() + "\"}"), nil
+func timeFromJSON(obj map[string]interface{}) (Time, error) {
+	val, err := stringField(obj, "val")
+	if err != nil {
+		return Time{}, err
+	}
+	return NewTimeFromIso(val)
 }
-
 func (time Time) toIso() string {
 	result := fmt.Sprintf("%0*d", 2, time.hour) + ":" +
 		fmt.Sprintf("%0*d", 2, time.min) + ":" +

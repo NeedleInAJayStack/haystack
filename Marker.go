@@ -1,11 +1,5 @@
 package haystack
 
-import (
-	"encoding/json"
-	"errors"
-	"strings"
-)
-
 // Marker is the value for a marker tag.
 type Marker struct {
 }
@@ -20,34 +14,23 @@ func (marker Marker) ToZinc() string {
 	return "M"
 }
 
-// MarshalJSON representes the object as: "m:"
+// MarshalJSON represents the object as: {"_kind":"marker"}
 func (marker Marker) MarshalJSON() ([]byte, error) {
-	return json.Marshal("m:")
+	return []byte(`{"_kind":"marker"}`), nil
 }
 
-// UnmarshalJSON interprets the json value: "m:"
+// UnmarshalJSON decodes the Haystack JSON representation of a Marker.
 func (marker *Marker) UnmarshalJSON(buf []byte) error {
-	var jsonStr string
-	err := json.Unmarshal(buf, &jsonStr)
-	if err != nil {
+	val, err := unmarshalVal(buf)
+	if err != nil || val == nil {
 		return err
 	}
-
-	newMarker, newErr := markerFromJSON(jsonStr)
-	*marker = newMarker
-	return newErr
-}
-
-func markerFromJSON(jsonStr string) (Marker, error) {
-	if !strings.HasPrefix(jsonStr, "m:") {
-		return NewMarker(), errors.New("value does not begin with 'm:'")
+	typed, ok := val.(Marker)
+	if !ok {
+		return typeError("Marker", val)
 	}
-	return NewMarker(), nil
-}
-
-// MarshalHayson representes the object as: "{\"_kind\":\"marker\"}"
-func (marker Marker) MarshalHayson() ([]byte, error) {
-	return []byte("{\"_kind\":\"marker\"}"), nil
+	*marker = typed
+	return nil
 }
 
 // Remove is the value used to indicate a tag remove.
@@ -64,32 +47,21 @@ func (remove Remove) ToZinc() string {
 	return "R"
 }
 
-// MarshalJSON representes the object as: "-:"
+// MarshalJSON represents the object as: {"_kind":"remove"}
 func (remove Remove) MarshalJSON() ([]byte, error) {
-	return json.Marshal("-:")
+	return []byte(`{"_kind":"remove"}`), nil
 }
 
-// UnmarshalJSON interprets the json value: "-:"
+// UnmarshalJSON decodes the Haystack JSON representation of a Remove.
 func (remove *Remove) UnmarshalJSON(buf []byte) error {
-	var jsonStr string
-	err := json.Unmarshal(buf, &jsonStr)
-	if err != nil {
+	val, err := unmarshalVal(buf)
+	if err != nil || val == nil {
 		return err
 	}
-
-	newRemove, newErr := removeFromJSON(jsonStr)
-	*remove = newRemove
-	return newErr
-}
-
-func removeFromJSON(jsonStr string) (Remove, error) {
-	if !strings.HasPrefix(jsonStr, "-:") {
-		return NewRemove(), errors.New("value does not begin with '-:'")
+	typed, ok := val.(Remove)
+	if !ok {
+		return typeError("Remove", val)
 	}
-	return NewRemove(), nil
-}
-
-// MarshalHayson representes the object as: "{\"_kind\":\"remove\"}"
-func (remove Remove) MarshalHayson() ([]byte, error) {
-	return []byte("{\"_kind\":\"remove\"}"), nil
+	*remove = typed
+	return nil
 }

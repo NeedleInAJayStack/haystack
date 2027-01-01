@@ -22,36 +22,23 @@ func (str Str) String() string {
 	return str.val
 }
 
-// MarshalJSON representes the object as "<val>", or "s:<val>" if val contains a colon
+// MarshalJSON represents the object as: "<val>"
 func (str Str) MarshalJSON() ([]byte, error) {
-	if strings.Contains(str.val, ":") {
-		return json.Marshal("s:" + str.val)
-	} else {
-		return json.Marshal(str.val)
-	}
+	return json.Marshal(str.val)
 }
 
-// UnmarshalJSON interprets the json value: "<val>", or "s:<val>" if val contains a colon
+// UnmarshalJSON decodes the Haystack JSON representation of a Str.
 func (str *Str) UnmarshalJSON(buf []byte) error {
-	var jsonStr string
-	err := json.Unmarshal(buf, &jsonStr)
-	if err != nil {
+	val, err := unmarshalVal(buf)
+	if err != nil || val == nil {
 		return err
 	}
-
-	newStr, newErr := strFromJSON(jsonStr)
-	*str = newStr
-	return newErr
-}
-
-func strFromJSON(jsonStr string) (Str, error) {
-	jsonStr = strings.TrimPrefix(jsonStr, "s:")
-	return NewStr(jsonStr), nil
-}
-
-// MarshalHayson representes the object as "<val>"
-func (str Str) MarshalHayson() ([]byte, error) {
-	return json.Marshal(str.val)
+	typed, ok := val.(Str)
+	if !ok {
+		return typeError("Str", val)
+	}
+	*str = typed
+	return nil
 }
 
 // ToZinc representes the object as a double-quoted string, with back-slash escapes

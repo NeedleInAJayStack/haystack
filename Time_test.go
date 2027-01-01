@@ -70,33 +70,16 @@ func TestTime_ToZinc(t *testing.T) {
 }
 
 func TestTime_MarshalJSON(t *testing.T) {
-	valTest_MarshalJSON(NewTime(23, 7, 10, 0), "\"h:23:07:10\"", t)
-	valTest_MarshalJSON(NewTime(23, 7, 10, 2), "\"h:23:07:10.002\"", t)
-	valTest_MarshalJSON(NewTime(23, 7, 10, 56), "\"h:23:07:10.056\"", t)
-	valTest_MarshalJSON(NewTime(23, 7, 10, 957), "\"h:23:07:10.957\"", t)
+	valTest_MarshalJSON(NewTime(23, 7, 10, 0), "{\"_kind\":\"time\",\"val\":\"23:07:10\"}", t)
+	valTest_MarshalJSON(NewTime(23, 7, 10, 2), "{\"_kind\":\"time\",\"val\":\"23:07:10.002\"}", t)
+	valTest_MarshalJSON(NewTime(23, 7, 10, 56), "{\"_kind\":\"time\",\"val\":\"23:07:10.056\"}", t)
+	valTest_MarshalJSON(NewTime(23, 7, 10, 957), "{\"_kind\":\"time\",\"val\":\"23:07:10.957\"}", t)
 }
 
 func TestTime_UnmarshalJSON(t *testing.T) {
-	var noMs Time
-	json.Unmarshal([]byte("\"h:23:07:10\""), &noMs)
-	assert.Equal(t, noMs, NewTime(23, 7, 10, 0))
+	for _, ms := range []int{0, 2, 56, 957} {
+		valTest_RoundTrip(NewTime(23, 7, 10, ms), &Time{}, t)
+	}
 
-	var oneMs Time
-	json.Unmarshal([]byte("\"h:23:07:10.002\""), &oneMs)
-	assert.Equal(t, oneMs, NewTime(23, 7, 10, 2))
-
-	var tenMs Time
-	json.Unmarshal([]byte("\"h:23:07:10.056\""), &tenMs)
-	assert.Equal(t, tenMs, NewTime(23, 7, 10, 56))
-
-	var hundredMs Time
-	json.Unmarshal([]byte("\"h:23:07:10.957\""), &hundredMs)
-	assert.Equal(t, hundredMs, NewTime(23, 7, 10, 957))
-}
-
-func TestTime_MarshalHayson(t *testing.T) {
-	valTest_MarshalHayson(NewTime(23, 7, 10, 0), "{\"_kind\":\"time\",\"val\":\"23:07:10\"}", t)
-	valTest_MarshalHayson(NewTime(23, 7, 10, 2), "{\"_kind\":\"time\",\"val\":\"23:07:10.002\"}", t)
-	valTest_MarshalHayson(NewTime(23, 7, 10, 56), "{\"_kind\":\"time\",\"val\":\"23:07:10.056\"}", t)
-	valTest_MarshalHayson(NewTime(23, 7, 10, 957), "{\"_kind\":\"time\",\"val\":\"23:07:10.957\"}", t)
+	assert.Error(t, json.Unmarshal([]byte(`{"_kind":"time","val":"bad"}`), &Time{}))
 }

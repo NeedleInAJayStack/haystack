@@ -1,11 +1,5 @@
 package haystack
 
-import (
-	"encoding/json"
-	"errors"
-	"strings"
-)
-
 // NA is the value used to indicate not available.
 type NA struct {
 }
@@ -20,32 +14,21 @@ func (na NA) ToZinc() string {
 	return "NA"
 }
 
-// MarshalJSON representes the object as: "z:"
+// MarshalJSON represents the object as: {"_kind":"na"}
 func (na NA) MarshalJSON() ([]byte, error) {
-	return json.Marshal("z:")
+	return []byte(`{"_kind":"na"}`), nil
 }
 
-// UnmarshalJSON interprets the json value: "z:"
+// UnmarshalJSON decodes the Haystack JSON representation of a NA.
 func (na *NA) UnmarshalJSON(buf []byte) error {
-	var jsonStr string
-	err := json.Unmarshal(buf, &jsonStr)
-	if err != nil {
+	val, err := unmarshalVal(buf)
+	if err != nil || val == nil {
 		return err
 	}
-
-	newNA, newErr := naFromJSON(jsonStr)
-	*na = newNA
-	return newErr
-}
-
-func naFromJSON(jsonStr string) (NA, error) {
-	if !strings.HasPrefix(jsonStr, "z:") {
-		return NewNA(), errors.New("value does not begin with 'z:'")
+	typed, ok := val.(NA)
+	if !ok {
+		return typeError("NA", val)
 	}
-	return NewNA(), nil
-}
-
-// MarshalHayson representes the object as: "{\"_kind\":\"na\"}"
-func (na NA) MarshalHayson() ([]byte, error) {
-	return []byte("{\"_kind\":\"na\"}"), nil
+	*na = typed
+	return nil
 }

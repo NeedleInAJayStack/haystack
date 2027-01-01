@@ -1,7 +1,6 @@
 package haystack
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -12,15 +11,9 @@ func TestBin_ToZinc(t *testing.T) {
 }
 
 func TestBin_MarshalJSON(t *testing.T) {
-	valTest_MarshalJSON(NewBin("text/plain"), "\"b:text/plain\"", t)
+	valTest_MarshalJSON(NewBin("text/plain"), "{\"_kind\":\"xstr\",\"type\":\"Bin\",\"val\":\"text/plain\"}", t)
 }
 
 func TestBin_UnmarshalJSON(t *testing.T) {
-	var bin Bin
-	json.Unmarshal([]byte("\"b:text/plain\""), &bin)
-	assert.Equal(t, bin, NewBin("text/plain"))
-}
-
-func TestBin_MarshalHayson(t *testing.T) {
-	valTest_MarshalHayson(NewBin("text/plain"), "{\"_kind\":\"bin\",\"mime\":\"text/plain\"}", t)
+	valTest_RoundTrip(NewBin("text/plain"), &Bin{}, t)
 }

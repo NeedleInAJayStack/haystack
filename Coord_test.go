@@ -1,7 +1,6 @@
 package haystack
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -30,15 +29,9 @@ func TestCoord_ToZinc(t *testing.T) {
 }
 
 func TestCoord_MarshalJSON(t *testing.T) {
-	valTest_MarshalJSON(NewCoord(41.534, 111.478), "\"c:41.534,111.478\"", t)
+	valTest_MarshalJSON(NewCoord(41.534, 111.478), "{\"_kind\":\"coord\",\"lat\":41.534,\"lng\":111.478}", t)
 }
 
 func TestCoord_UnmarshalJSON(t *testing.T) {
-	var coord Coord
-	json.Unmarshal([]byte("\"c:41.534,111.478\""), &coord)
-	assert.Equal(t, coord, NewCoord(41.534, 111.478))
-}
-
-func TestCoord_MarshalHayson(t *testing.T) {
-	valTest_MarshalHayson(NewCoord(41.534, 111.478), "{\"_kind\":\"coord\",\"lat\":41.534,\"lng\":111.478}", t)
+	valTest_RoundTrip(NewCoord(41.534, 111.478), &Coord{}, t)
 }
